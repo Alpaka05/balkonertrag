@@ -159,6 +159,27 @@ def articles(x):
     speicher_extra = s90b["eur"] - s90["eur"]
     big_extra = big_b["eur"] - big[2000]["S35"]["eur"]
 
+    # Leistungsvergleich: Modul-Wp bei 800-VA-Wechselrichter, Süd 35° und senkrecht
+    pw_wps = (400, 600, 800, 900, 1200, 1600)
+    pw_cons = (1500, 2500, 4000)
+    pw = {(k, wp, v): run(k, wp, 0, v) for k in ("S35", "S90") for wp in pw_wps for v in pw_cons}
+    pw_rows = "".join(
+        f"<tr><th scope=row>{wp} Wp</th>" + "".join(
+            f"<td class=num>{fmt(pw[('S35', wp, v)]['used'])} kWh<br><small>{euro(pw[('S35', wp, v)]['eur'])}</small></td>" for v in pw_cons) + "</tr>"
+        for wp in pw_wps)
+    pw_rows90 = "".join(
+        f"<tr><th scope=row>{wp} Wp</th>" + "".join(
+            f"<td class=num>{fmt(pw[('S90', wp, v)]['used'])} kWh<br><small>{euro(pw[('S90', wp, v)]['eur'])}</small></td>" for v in pw_cons) + "</tr>"
+        for wp in pw_wps)
+    pw_clip = {wp: run("S35", wp, 0, V) for wp in pw_wps}
+    pw_clip_rows = "".join(
+        f"<tr><th scope=row>{wp} Wp</th><td class=num>{fmt(pw_clip[wp]['pv'])} kWh</td><td class=num>{fmt(pw_clip[wp]['clipped'])} kWh</td><td class=num>{fmt(pw_clip[wp]['used'] / pw_clip[wp]['pv'] * 100)} %</td></tr>"
+        for wp in pw_wps)
+    pw_gain = pw[("S35", 800, V)]["eur"] - pw[("S35", 600, V)]["eur"]
+    pw_gain90 = pw[("S90", 800, V)]["eur"] - pw[("S90", 600, V)]["eur"]
+    pw_gain_big = pw[("S35", 1600, V)]["eur"] - pw[("S35", 800, V)]["eur"]
+    pw_gain_small = pw[("S35", 800, 1500)]["eur"] - pw[("S35", 600, 1500)]["eur"]
+
     return [
         {
             "slug": "ausrichtung-neigung",
@@ -472,7 +493,7 @@ def articles(x):
 <div class="scroll"><table><thead><tr><th class=num>Modulleistung</th><th class=num>Ersparnis Süd 35°</th><th class=num>Gekappt</th></tr></thead><tbody>
 {''.join(f"<tr><td class=num>{fmt(wp)} Wp</td><td class=num>{euro(big[wp]['S35']['eur'])}</td><td class=num>{fmt(big[wp]['S35']['clipped'])} kWh</td></tr>" for wp in (900, 1200, 1600, 2000))}
 </tbody></table></div>
-<p>Wer nicht genau nach Süden und schräg montieren kann, profitiert eher von mehr Modulleistung. Mehr dazu im <a href="{url('ratgeber/2000-watt/')}">Ratgeber zu 2000 Wp</a>.</p>
+<p>Wer nicht genau nach Süden und schräg montieren kann, profitiert eher von mehr Modulleistung (Vergleich: <a href="{url('ratgeber/600-oder-800-watt-balkonkraftwerk/')}">600 oder 800 Watt?</a>). Mehr dazu im <a href="{url('ratgeber/2000-watt/')}">Ratgeber zu 2000 Wp</a>.</p>
 <h2>2. Stecker: Schuko oder Wieland?</h2>
 <ul>
 <li><b>Schuko-Stecker:</b> Du steckst das Gerät in eine normale Steckdose. Das ist bis 960 Wp Modulleistung vorgesehen, also passend zu {C.SET_WP}-Wp-Sets. Der Wechselrichter muss die geltenden Sicherheitsanforderungen erfüllen. Frag den Händler nach der Konformität zur Norm.</li>
@@ -717,7 +738,7 @@ def articles(x):
 <h2>Ertrag nach Leistung</h2>
 <p>Modulleistung (Wp) und Wechselrichterleistung sind zwei verschiedene Werte. Die Module können mehr liefern, als der Wechselrichter einspeisen darf; ab 800 VA wird gekappt. Die Tabelle zeigt für Süd, ohne Schatten, was die Module theoretisch erzeugen und was nach der Begrenzung tatsächlich ins Hausnetz gelangt (Simulation mit Standardlastprofil, <a href="{url('methodik/')}">Methodik</a>).</p>
 <div class="scroll"><table><thead><tr><th rowspan=2>Modulleistung</th><th class=num colspan=2>35° aufgeständert</th><th class=num colspan=2>90° Geländer</th></tr><tr><th class=num>Module</th><th class=num>nach Wechselrichter</th><th class=num>Module</th><th class=num>nach Wechselrichter</th></tr></thead><tbody>{st_wp_rows}</tbody></table></div>
-<p>Je steiler die Montage, desto flacher die Leistungsspitze und desto weniger wird gekappt. Ob sich mehr Module lohnen, steht im Ratgeber <a href="{url('ratgeber/2000-watt/')}">2.000-Watt-Balkonkraftwerk</a>.</p>
+<p>Je steiler die Montage, desto flacher die Leistungsspitze und desto weniger wird gekappt. Ob sich mehr Module lohnen, steht im Ratgeber <a href="{url('ratgeber/2000-watt/')}">2.000-Watt-Balkonkraftwerk</a>; 600 gegen 800 Wp vergleicht <a href="{url('ratgeber/600-oder-800-watt-balkonkraftwerk/')}">600 oder 800 Watt?</a></p>
 <h2>Erzeugt ist nicht gespart</h2>
 <p>Für deine Stromrechnung zählt nur der Strom, den du selbst verbrauchst. Beim {C.SET_WP}-Wp-Set sind das bei Süd, 35° und {fmt(V)} kWh Jahresverbrauch etwa {fmt(st_s35['used'])} kWh von {fmt(st_s35['pv'])} kWh Erzeugung ({fmt(st_s35['used'] / st_s35['pv'] * 100)} %). Das spart bei {C.STROMPREIS_CT} ct/kWh rund {euro(st_s35['eur'])} pro Jahr. Zur Einordnung: Ein Kühlschrank braucht je nach Alter grob {st_fridge} kWh im Jahr. Wie sich das für dich rechnet: <a href="{url('ratgeber/lohnt-sich-balkonkraftwerk/')}">Lohnt sich ein Balkonkraftwerk?</a></p>
 <h2>Was den Ertrag verändert</h2>
@@ -759,7 +780,7 @@ def articles(x):
 <h2>Tipp 3: Montage nach deinem Tagesablauf wählen</h2>
 <p>Eine Westausrichtung liefert mehr am Nachmittag und Abend, wenn du eher zu Hause bist, Ost mehr am Vormittag. Süd liefert vor allem um die Mittagszeit. Eine flachere Leistungskurve passt oft besser zu einem Alltag, in dem tagsüber wenig läuft. Zahlen für alle Himmelsrichtungen: {more(url('ratgeber/balkonkraftwerk-ohne-suedbalkon/'), 'Balkonkraftwerk ohne Südbalkon')}</p>
 <h2>Tipp 4: Nicht zu viele Module für zu wenig Verbrauch</h2>
-<p>Mehr Module erzeugen mehr Strom, aber nicht mehr nutzbaren Strom, wenn tagsüber wenig läuft. Bei kleinem Verbrauch reicht oft ein Set mit 600 bis {fmt(C.SET_WP)} Wp. Ab wann sich mehr lohnt: {more(url('ratgeber/2000-watt/'), '2.000-Watt-Balkonkraftwerk')}</p>
+<p>Mehr Module erzeugen mehr Strom, aber nicht mehr nutzbaren Strom, wenn tagsüber wenig läuft. Bei kleinem Verbrauch reicht oft ein Set mit 600 bis {fmt(C.SET_WP)} Wp (<a href="{url('ratgeber/600-oder-800-watt-balkonkraftwerk/')}">600 oder 800 Watt?</a>). Ab wann sich mehr lohnt: {more(url('ratgeber/2000-watt/'), '2.000-Watt-Balkonkraftwerk')}</p>
 <h2>Tipp 5: Schatten vermeiden</h2>
 <p>Verschattete Module liefern weniger, genau zu den Zeiten, in denen du den Strom am besten nutzen könntest. Mehr dazu und ein Prüfschema: {more(url('ratgeber/balkonkraftwerk-verschattung/'), 'Verschattung')}</p>
 <h2>Tipp 6: Messen, wo der Strom hingeht</h2>
@@ -768,6 +789,38 @@ def articles(x):
 <p>Ein Speicher hebt den Eigenverbrauch deutlich: Im Beispiel von {fmt(ev_runs[0]['used'] / ev_runs[0]['pv'] * 100)} % auf {fmt(ev_sp['used'] / ev_sp['pv'] * 100)} % mit 2 kWh Kapazität. Das sind {euro(ev_sp_extra)} pro Jahr mehr, bei {euro(C.SPEICHER_PREIS_EUR)} Aufpreis. Die Verschiebung des Verbrauchs ist deutlich günstiger. Mit deinen Zahlen rechnest du im {more(url('speicher-rechner/'), 'Speicher-Rechner')}.</p>
 <p>Alle Szenarien kannst du im {more(url('rechner/'), 'Ertragsrechner')} mit deinem Verbrauch nachstellen.</p>
 <p class="note">Stand November 2026. Modellrechnung mit PVGIS-Daten (Durchschnitt über {len(cy)} Städte), Standardlastprofil H25 und den Annahmen der <a href="{url('methodik/')}">Methodik</a>. Die Verschiebe-Szenarien verlegen den Verbrauch rechnerisch von 18–23 Uhr gleichmäßig auf 11–15 Uhr; echte Haushalte und Wetter weichen davon ab.</p>""",
+        },
+        {
+            "slug": "600-oder-800-watt-balkonkraftwerk",
+            "title": "600 oder 800 Watt Balkonkraftwerk? Welche Leistung sich lohnt",
+            "desc": "Wie viel Strom und Geld bringen 400, 600, 800, 1.200 oder 1.600 Wp Modulleistung wirklich? Vergleich nach Jahresverbrauch und Montage, berechnet mit Stundensimulation.",
+            "html": f"""
+<p class="lead">Mehr Modulleistung erzeugt mehr Strom, aber nicht proportional mehr Ersparnis. Im Beispiel ({fmt(V)} kWh Verbrauch, Süd, 35°) bringen 800 Wp statt 600 Wp rund {euro(pw_gain)} mehr pro Jahr. Verdoppelst du von 800 auf 1.600 Wp, kommen nur {euro(pw_gain_big)} dazu, weil der Wechselrichter bei 800 VA deckelt und tagsüber oft weniger verbraucht wird.</p>
+<div class="box"><h2>Das Wichtigste in Kürze</h2><ul>
+<li>Wechselrichterleistung (VA, am Netz) und Modulleistung (Wp) sind zwei Werte. Die Einspeisung ist auf 800 VA begrenzt, die Module dürfen mehr haben.</li>
+<li>Der Sprung von 600 auf 800 Wp lohnt sich fast immer, wenn der Preisunterschied klein ist: bei Süd, 35° und {fmt(V)} kWh bringt er {euro(pw_gain)} pro Jahr, bei senkrechter Montage {euro(pw_gain90)}, bei nur {fmt(1500)} kWh Verbrauch (35°) {euro(pw_gain_small)}.</li>
+<li>Über 800 Wp hinaus flacht der Nutzen schnell ab. Zusätzliche Module lohnen eher bei hohem Tagesverbrauch oder Ost-West-Montage (<a href="{url('ratgeber/2000-watt/')}">2.000-Watt-Ratgeber</a>).</li></ul></div>
+<h2>Was „600 Watt“ und „800 Watt“ bedeuten</h2>
+<p>Viele Angebote heißen „600-W-“ oder „800-W-Balkonkraftwerk“ und meinen mal die Modulleistung, mal den Wechselrichter. Für den Ertrag zählt beides: Die <b>Module</b> (Wp) bestimmen, wie viel Strom entsteht. Der <b>Wechselrichter</b> (VA) bestimmt, wie viel davon gleichzeitig ins Hausnetz darf. Details zu den Begriffen: <a href="{url('ratgeber/balkonkraftwerk-glossar/')}">Glossar</a>. Die Tabellen rechnen mit einem 800-VA-Wechselrichter und verschiedenen Modulleistungen; einen kleineren Wechselrichter bildet die Simulation nicht ab.</p>
+<h2>Ersparnis nach Modulleistung und Verbrauch (Süd, 35°)</h2>
+<p>Selbst genutzter Strom pro Jahr und Ersparnis bei {C.STROMPREIS_CT} ct/kWh, Durchschnittsstandort:</p>
+<div class="scroll"><table><thead><tr><th>Modulleistung</th><th class=num>{fmt(pw_cons[0])} kWh/Jahr</th><th class=num>{fmt(pw_cons[1])} kWh/Jahr</th><th class=num>{fmt(pw_cons[2])} kWh/Jahr</th></tr></thead><tbody>{pw_rows}</tbody></table></div>
+<h2>Dasselbe bei senkrechter Montage am Geländer (90°)</h2>
+<p>Senkrechte Module erreichen die Leistungsspitze seltener. Deshalb lohnt sich mehr Modulleistung hier stärker als bei 35°:</p>
+<div class="scroll"><table><thead><tr><th>Modulleistung</th><th class=num>{fmt(pw_cons[0])} kWh/Jahr</th><th class=num>{fmt(pw_cons[1])} kWh/Jahr</th><th class=num>{fmt(pw_cons[2])} kWh/Jahr</th></tr></thead><tbody>{pw_rows90}</tbody></table></div>
+<h2>Wo der Wechselrichter kappt</h2>
+<p>Bei {fmt(V)} kWh Jahresverbrauch (Süd, 35°):</p>
+<div class="scroll"><table><thead><tr><th>Modulleistung</th><th class=num>Erzeugt (nach Wechselrichter)</th><th class=num>Abgeregelt</th><th class=num>Selbst genutzt</th></tr></thead><tbody>{pw_clip_rows}</tbody></table></div>
+<p>„Abgeregelt“ ist der Strom, der wegen der 800-VA-Grenze oder fehlenden Verbrauchs verloren geht. Er steigt bei großen Modulflächen deutlich.</p>
+<h2>Welche Leistung passt zu dir?</h2>
+<ul>
+<li><b>Kleiner Verbrauch (unter 2.000 kWh) oder Singlehaushalt:</b> 600 bis 800 Wp reichen. Mehr erzeugt vor allem Strom, den du tagsüber nicht brauchst.</li>
+<li><b>Durchschnittshaushalt (um {fmt(V)} kWh):</b> 800 bis {fmt(C.SET_WP)} Wp sind meist die beste Mischung aus Preis und Ertrag. Sets gibt es oft zum fast gleichen Preis wie 600-Wp-Sets.</li>
+<li><b>Hoher Tagesverbrauch (Homeoffice, Wärmepumpe, E-Auto laden):</b> Mehr Module können sich lohnen. Rechne es im <a href="{url('rechner/')}">Ertragsrechner</a> mit deinen Werten nach.</li>
+<li><b>Geländer, Ost oder West:</b> Mehr Modulleistung gleicht den schwächeren Ertrag teilweise aus. Zahlen: <a href="{url('ratgeber/balkonkraftwerk-ohne-suedbalkon/')}">Ohne Südbalkon</a>.</li>
+</ul>
+<p>Prüfe vor dem Kauf die Grenze von {C.SET_WP} Wp für den Schuko-Anschluss und die Checkliste im Ratgeber <a href="{url('ratgeber/balkonkraftwerk-kaufen/')}">Balkonkraftwerk kaufen</a>. Ob sich der Aufpreis rechnet, zeigt <a href="{url('ratgeber/lohnt-sich-balkonkraftwerk/')}">Lohnt sich ein Balkonkraftwerk?</a></p>
+<p class="note">Stand November 2026. Modellrechnung mit PVGIS-Daten (Durchschnitt über {len(cy)} Städte), Standardlastprofil H25, 800-VA-Wechselrichter und den Annahmen der <a href="{url('methodik/')}">Methodik</a>. Einzelne Haushalte und Standorte weichen ab.</p>""",
         },
     ]
 

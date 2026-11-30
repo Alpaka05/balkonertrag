@@ -31,6 +31,7 @@ Ich kann diese Schritte nicht für dich erledigen: Sie brauchen deine Identität
 
 | Datum | Stand |
 |---|---|
+| 30.11.2026 | Neuer Ratgeber „600 oder 800 Watt Balkonkraftwerk?“ (Ersparnis nach Modulleistung 400–1.600 Wp × Verbrauch, Süd 35° und 90°, Abregelung; nur Simulation, keine externen Fakten); verlinkt aus Kaufen, Wie viel Strom, Eigenverbrauch. Hinweis: verbraucherzentrale.de und bundesnetzagentur.de sind in der Sandbox gesperrt, daher Einspeisevergütung/Zähler weiter offen |
 | 26.11.2026 | Neuer Ratgeber „Eigenverbrauch erhöhen: 7 Tipps mit Rechenbeispiel“ (Eigenverbrauchsanteil nach Verbrauch, Szenario Abendverbrauch auf Mittag verlegen, Speicher-Vergleich; alles aus Simulation, keine externen Fakten); verlinkt aus „Lohnt sich“ |
 | 23.11.2026 | Interne Verlinkung: Ratgeber „Wie viel Strom“ aus der FAQ aller Stadtseiten verlinkt; Startseite mit neuem Block „Beliebte Ratgeber“ (Teaser auf Lohnt sich, Ohne Südbalkon, Wie viel Strom, Anmelden) |
 | 19.11.2026 | Neuer Ratgeber „Wie viel Strom erzeugt ein Balkonkraftwerk?“ (kWh pro Monat/Tag, nach Leistung 600–2.000 Wp mit Wechselrichter-Kappung, Erzeugt-vs-gespart, Selbstcheck; alles aus PVGIS und Simulation, keine externen Fakten) |

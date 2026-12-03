@@ -31,6 +31,7 @@ Ich kann diese Schritte nicht für dich erledigen: Sie brauchen deine Identität
 
 | Datum | Stand |
 |---|---|
+| 03.12.2026 | Neuer Ratgeber „Balkonkraftwerk für Single, Paar oder Familie“ (Ersparnis, Eigenverbrauchsanteil und Amortisation bei 1.000–4.500 kWh, Modulleistung je Verbrauch; nur Simulation); verlinkt aus „Lohnt sich“ und „Eigenverbrauch erhöhen“. Primärquellen (gesetze-im-internet.de) weiter gesperrt |
 | 30.11.2026 | Neuer Ratgeber „600 oder 800 Watt Balkonkraftwerk?“ (Ersparnis nach Modulleistung 400–1.600 Wp × Verbrauch, Süd 35° und 90°, Abregelung; nur Simulation, keine externen Fakten); verlinkt aus Kaufen, Wie viel Strom, Eigenverbrauch. Hinweis: verbraucherzentrale.de und bundesnetzagentur.de sind in der Sandbox gesperrt, daher Einspeisevergütung/Zähler weiter offen |
 | 26.11.2026 | Neuer Ratgeber „Eigenverbrauch erhöhen: 7 Tipps mit Rechenbeispiel“ (Eigenverbrauchsanteil nach Verbrauch, Szenario Abendverbrauch auf Mittag verlegen, Speicher-Vergleich; alles aus Simulation, keine externen Fakten); verlinkt aus „Lohnt sich“ |
 | 23.11.2026 | Interne Verlinkung: Ratgeber „Wie viel Strom“ aus der FAQ aller Stadtseiten verlinkt; Startseite mit neuem Block „Beliebte Ratgeber“ (Teaser auf Lohnt sich, Ohne Südbalkon, Wie viel Strom, Anmelden) |
@@ -50,6 +51,7 @@ Ich kann diese Schritte nicht für dich erledigen: Sie brauchen deine Identität
 
 ## Nächste Ausbaustufen
 
+- Ratgeber nach Nutzungsszenario aus der Simulation: Balkonkraftwerk + Wärmepumpe/E-Auto, Homeoffice (Simulation mit angepasstem Lastprofil nötig)
 - Ratgeber „Balkonkraftwerk Stromzähler/Zählerwechsel“ und „Einspeisung/Einspeisevergütung“ nur mit Primärquellen (Bundesnetzagentur, Verbraucherzentrale)
 - Steuer-Ratgeber gegen Primärquellen (§ 12 Abs. 3 UStG, § 3 Nr. 72 EStG, BMF-FAQ) gegenprüfen, sobald gesetze-im-internet.de/bundesfinanzministerium.de erreichbar sind
 - Nord-Ausrichtung (azimuth 180) in PVGIS nachladen, um Nordbalkon im Ratgeber „ohne Südbalkon“ mit Zahlen zu belegen

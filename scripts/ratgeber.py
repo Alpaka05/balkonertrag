@@ -180,6 +180,20 @@ def articles(x):
     pw_gain_big = pw[("S35", 1600, V)]["eur"] - pw[("S35", 800, V)]["eur"]
     pw_gain_small = pw[("S35", 800, 1500)]["eur"] - pw[("S35", 600, 1500)]["eur"]
 
+    # Haushaltsgrößen-Artikel
+    hh_cons = (1000, 1500, 2500, 3500, 4500)
+    hh = {(v, wp): run("S35", wp, 0, v) for v in hh_cons for wp in (600, C.SET_WP, 1200)}
+    hh_rows = "".join(
+        f"<tr><th scope=row>{fmt(v)} kWh</th><td class=num>{fmt(hh[(v, C.SET_WP)]['used'])} kWh</td>"
+        f"<td class=num>{fmt(hh[(v, C.SET_WP)]['used'] / hh[(v, C.SET_WP)]['pv'] * 100)} %</td>"
+        f"<td class=num>{fmt(hh[(v, C.SET_WP)]['used'] / v * 100)} %</td>"
+        f"<td class=num>{euro(hh[(v, C.SET_WP)]['eur'])}</td><td class=num>{fmt(amort(hh[(v, C.SET_WP)]), 1)} Jahre</td></tr>"
+        for v in hh_cons)
+    hh_wp_rows = "".join(
+        f"<tr><th scope=row>{fmt(v)} kWh</th>" + "".join(f"<td class=num>{euro(hh[(v, wp)]['eur'])}</td>" for wp in (600, C.SET_WP, 1200)) + "</tr>"
+        for v in hh_cons)
+    hh_small, hh_big = hh[(1000, C.SET_WP)], hh[(4500, C.SET_WP)]
+
     return [
         {
             "slug": "ausrichtung-neigung",
@@ -558,7 +572,7 @@ def articles(x):
 <li>Preise vergleichen und auf Herstellerfreigaben achten (<a href="{url('ratgeber/balkonkraftwerk-kaufen/')}">Kauf-Checkliste</a>).</li>
 <li>Vorher prüfen, ob dein Ort einen Zuschuss zahlt (<a href="{url('ratgeber/balkonkraftwerk-foerderung/')}">Förderung</a>).</li>
 </ol>
-<p>Mit deinen eigenen Werten rechnest du im {more(url('rechner/'), 'Ertragsrechner')}.</p>
+<p>Für Single, Paar oder Familie im Detail: {more(url('ratgeber/balkonkraftwerk-single-paar-familie/'), 'Balkonkraftwerk nach Haushaltsgröße')} Mit deinen eigenen Werten rechnest du im {more(url('rechner/'), 'Ertragsrechner')}.</p>
 <p class="note">Stand November 2026. Modellrechnung auf Basis von PVGIS-Daten, Standardlastprofil und den hier genannten Annahmen; die tatsächliche Ersparnis hängt von Verbrauchsverhalten, Wetter und Strompreis ab. Keine Finanz- oder Steuerberatung.</p>""",
         },
         {
@@ -780,7 +794,7 @@ def articles(x):
 <h2>Tipp 3: Montage nach deinem Tagesablauf wählen</h2>
 <p>Eine Westausrichtung liefert mehr am Nachmittag und Abend, wenn du eher zu Hause bist, Ost mehr am Vormittag. Süd liefert vor allem um die Mittagszeit. Eine flachere Leistungskurve passt oft besser zu einem Alltag, in dem tagsüber wenig läuft. Zahlen für alle Himmelsrichtungen: {more(url('ratgeber/balkonkraftwerk-ohne-suedbalkon/'), 'Balkonkraftwerk ohne Südbalkon')}</p>
 <h2>Tipp 4: Nicht zu viele Module für zu wenig Verbrauch</h2>
-<p>Mehr Module erzeugen mehr Strom, aber nicht mehr nutzbaren Strom, wenn tagsüber wenig läuft. Bei kleinem Verbrauch reicht oft ein Set mit 600 bis {fmt(C.SET_WP)} Wp (<a href="{url('ratgeber/600-oder-800-watt-balkonkraftwerk/')}">600 oder 800 Watt?</a>). Ab wann sich mehr lohnt: {more(url('ratgeber/2000-watt/'), '2.000-Watt-Balkonkraftwerk')}</p>
+<p>Mehr Module erzeugen mehr Strom, aber nicht mehr nutzbaren Strom, wenn tagsüber wenig läuft. Bei kleinem Verbrauch reicht oft ein Set mit 600 bis {fmt(C.SET_WP)} Wp (<a href="{url('ratgeber/600-oder-800-watt-balkonkraftwerk/')}">600 oder 800 Watt?</a>, <a href="{url('ratgeber/balkonkraftwerk-single-paar-familie/')}">nach Haushaltsgröße</a>). Ab wann sich mehr lohnt: {more(url('ratgeber/2000-watt/'), '2.000-Watt-Balkonkraftwerk')}</p>
 <h2>Tipp 5: Schatten vermeiden</h2>
 <p>Verschattete Module liefern weniger, genau zu den Zeiten, in denen du den Strom am besten nutzen könntest. Mehr dazu und ein Prüfschema: {more(url('ratgeber/balkonkraftwerk-verschattung/'), 'Verschattung')}</p>
 <h2>Tipp 6: Messen, wo der Strom hingeht</h2>
@@ -821,6 +835,40 @@ def articles(x):
 </ul>
 <p>Prüfe vor dem Kauf die Grenze von {C.SET_WP} Wp für den Schuko-Anschluss und die Checkliste im Ratgeber <a href="{url('ratgeber/balkonkraftwerk-kaufen/')}">Balkonkraftwerk kaufen</a>. Ob sich der Aufpreis rechnet, zeigt <a href="{url('ratgeber/lohnt-sich-balkonkraftwerk/')}">Lohnt sich ein Balkonkraftwerk?</a></p>
 <p class="note">Stand November 2026. Modellrechnung mit PVGIS-Daten (Durchschnitt über {len(cy)} Städte), Standardlastprofil H25, 800-VA-Wechselrichter und den Annahmen der <a href="{url('methodik/')}">Methodik</a>. Einzelne Haushalte und Standorte weichen ab.</p>""",
+        },
+        {
+            "slug": "balkonkraftwerk-single-paar-familie",
+            "title": "Balkonkraftwerk für Single, Paar oder Familie: Was bringt es bei deinem Verbrauch?",
+            "desc": "Wie viel spart ein Balkonkraftwerk bei 1.000 bis 4.500 kWh Jahresverbrauch? Eigenverbrauch, Ersparnis und Amortisation für Singlehaushalt, Paar und Familie, berechnet mit Stundensimulation.",
+            "html": f"""
+<p class="lead">Der Jahresverbrauch entscheidet, wie viel vom Solarstrom du selbst nutzt. Ein {C.SET_WP}-Wp-Set (Süd, 35°) spart bei {fmt(1000)} kWh Verbrauch rund {euro(hh_small['eur'])} im Jahr, bei {fmt(4500)} kWh rund {euro(hh_big['eur'])}. Es rechnet sich in beiden Fällen, bei großem Verbrauch aber deutlich schneller.</p>
+<div class="box"><h2>Das Wichtigste in Kürze</h2><ul>
+<li>Bei kleinem Verbrauch nutzt du einen kleineren Anteil der Erzeugung selbst ({fmt(hh_small['used'] / hh_small['pv'] * 100)} % bei {fmt(1000)} kWh, {fmt(hh_big['used'] / hh_big['pv'] * 100)} % bei {fmt(4500)} kWh). Der Rest geht ins Netz und wird in der Praxis nicht vergütet.</li>
+<li>Für Singlehaushalte reichen meist 600 bis {fmt(C.SET_WP)} Wp; mehr Module bringen kaum zusätzliche Ersparnis.</li>
+<li>Bei großem Verbrauch (Familie, Homeoffice, Wärmepumpe) lohnen sich mehr Module eher.</li>
+<li>Deinen echten Jahresverbrauch findest du auf der Stromabrechnung. Die Tabellen sind Szenarien, keine Aussage über „typische“ Haushalte.</li></ul></div>
+<h2>Ersparnis nach Jahresverbrauch</h2>
+<p>Set mit {C.SET_WP} Wp für {euro(C.SET_PREIS_EUR)}, Süd, 35°, {C.STROMPREIS_CT} ct/kWh, Durchschnitt aus {len(cy)} Städten, ohne Verschattung:</p>
+<div class="scroll"><table><thead><tr><th>Jahresverbrauch</th><th class=num>Selbst genutzt</th><th class=num>Anteil der Erzeugung</th><th class=num>Anteil am Verbrauch</th><th class=num>Ersparnis/Jahr</th><th class=num>Amortisation</th></tr></thead><tbody>{hh_rows}</tbody></table></div>
+<p>„Anteil am Verbrauch“ zeigt, wie viel deines Strombedarfs das Balkonkraftwerk deckt. Bei kleinem Verbrauch ist das prozentual viel, in Euro aber wenig, weil insgesamt wenig Strom da ist, den du ersetzen kannst.</p>
+<h2>Welche Leistung passt zu welchem Haushalt?</h2>
+<p>Ersparnis pro Jahr bei verschiedener Modulleistung (800-VA-Wechselrichter, Süd, 35°):</p>
+<div class="scroll"><table><thead><tr><th>Jahresverbrauch</th><th class=num>600 Wp</th><th class=num>{C.SET_WP} Wp</th><th class=num>1.200 Wp</th></tr></thead><tbody>{hh_wp_rows}</tbody></table></div>
+<p>Je kleiner der Verbrauch, desto geringer der Gewinn durch mehr Module. Ausführlich: {more(url('ratgeber/600-oder-800-watt-balkonkraftwerk/'), '600 oder 800 Watt?')}</p>
+<h2>Singlehaushalt</h2>
+<p>Wer tagsüber außer Haus ist, hat mittags oft nur Kühlschrank und Standby als Grundlast. Dann gehen große Teile der Erzeugung ins Netz. Hilfreich: Waschmaschine, Spülmaschine oder Trockner auf die Mittagsstunden legen (<a href="{url('ratgeber/eigenverbrauch-balkonkraftwerk-erhoehen/')}">Eigenverbrauch erhöhen</a>) und bei Homeoffice mit höherem Tagesverbrauch rechnen. Ein Speicher lohnt bei kleinem Verbrauch meist nicht (<a href="{url('ratgeber/speicher-lohnt-sich/')}">Speicher-Ratgeber</a>).</p>
+<h2>Paar oder kleiner Haushalt</h2>
+<p>Im mittleren Bereich ({fmt(2500)} kWh) ist ein {C.SET_WP}-Wp-Set meist die ausgewogene Wahl: {euro(hh[(2500, C.SET_WP)]['eur'])} Ersparnis, Amortisation nach rund {fmt(amort(hh[(2500, C.SET_WP)]), 1)} Jahren.</p>
+<h2>Familie, Homeoffice, Wärmepumpe</h2>
+<p>Bei {fmt(4500)} kWh läuft tagsüber mehr gleichzeitig, der Eigenverbrauchsanteil steigt auf {fmt(hh_big['used'] / hh_big['pv'] * 100)} %. Hier können zusätzliche Module sinnvoll sein; Voraussetzungen und Grenzen stehen im <a href="{url('ratgeber/2000-watt/')}">2.000-Watt-Ratgeber</a>. Mehr als 800 VA darf der Wechselrichter nicht einspeisen.</p>
+<h2>So rechnest du für dich</h2>
+<ol>
+<li>Jahresverbrauch von deiner Stromabrechnung ablesen.</li>
+<li>Ausrichtung und Neigung deines Balkons wählen (<a href="{url('ratgeber/ausrichtung-neigung/')}">Ausrichtung und Neigung</a>).</li>
+<li>Werte im {more(url('rechner/'), 'Ertragsrechner')} eintragen und den Standort deiner Stadt wählen.</li>
+<li>Grundsätzlich prüfen: <a href="{url('ratgeber/lohnt-sich-balkonkraftwerk/')}">Lohnt sich ein Balkonkraftwerk?</a></li>
+</ol>
+<p class="note">Stand Dezember 2026. Modellrechnung mit PVGIS-Daten (Durchschnitt über {len(cy)} Städte), Standardlastprofil H25 (skaliert auf den jeweiligen Jahresverbrauch) und den Annahmen der <a href="{url('methodik/')}">Methodik</a>. Echte Haushalte weichen vom Standardprofil ab; tagsüber abwesende Haushalte erreichen eher niedrigere Eigenverbrauchswerte.</p>""",
         },
     ]
 

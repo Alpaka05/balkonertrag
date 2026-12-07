@@ -194,6 +194,40 @@ def articles(x):
         for v in hh_cons)
     hh_small, hh_big = hh[(1000, C.SET_WP)], hh[(4500, C.SET_WP)]
 
+    # Homeoffice: zusätzliche Tageslast (Rechner, Monitor, Licht) an Homeoffice-Tagen, 9-17 Uhr, auf das H25-Profil addiert
+    import datetime as _dt
+
+    def ho_run(days_per_week, extra_kw=0.15, wp=C.SET_WP, key="S35", base=V):
+        load0 = model.load
+        wd = [d for d in range(7)][:5]
+        pick = {0: [], 3: [0, 2, 4], 5: [0, 1, 2, 3, 4]}[days_per_week]
+        vals, d0 = [], _dt.date(2021, 1, 1)
+        for i in range(365):
+            dd = d0 + _dt.timedelta(days=i)
+            for h in range(24):
+                extra = extra_kw if (dd.weekday() in pick and 9 <= h < 17) else 0
+                vals.append(base * load0[len(vals)] / 1e6 + extra)
+        tot = sum(vals)
+        try:
+            model.load = [v / tot * 1e6 for v in vals]
+            return model.run(nm[key], key, wp, tot, 0), tot
+        finally:
+            model.load = load0
+
+    ho = {k: ho_run(k) for k in (0, 3, 5)}
+    ho_rows = "".join(
+        f"<tr><th scope=row>{lbl}</th><td class=num>{fmt(ho[k][1])} kWh</td><td class=num>{fmt(ho[k][0]['used'])} kWh</td>"
+        f"<td class=num>{fmt(ho[k][0]['used'] / ho[k][0]['pv'] * 100)} %</td><td class=num>{euro(ho[k][0]['eur'])}</td>"
+        f"<td class=num>{fmt(C.SET_PREIS_EUR / ho[k][0]['eur'], 1)} Jahre</td></tr>"
+        for k, lbl in ((0, "Ohne Homeoffice"), (3, "3 Tage pro Woche"), (5, "5 Tage pro Woche")))
+    ho_wp_rows = "".join(
+        f"<tr><th scope=row>{lbl}</th>" + "".join(f"<td class=num>{euro(ho_run(k, wp=wp)[0]['eur'])}</td>" for wp in (600, C.SET_WP, 1200, 1600)) + "</tr>"
+        for k, lbl in ((0, "Ohne Homeoffice"), (3, "3 Tage Homeoffice"), (5, "5 Tage Homeoffice")))
+    ho_o90 = ho_run(5, key="S90")[0]
+    ho_w35 = ho_run(5, key="W35")[0]
+    ho_gain3, ho_gain5 = ho[3][0]["eur"] - ho[0][0]["eur"], ho[5][0]["eur"] - ho[0][0]["eur"]
+    ho_extra5 = ho[5][1] - V
+
     return [
         {
             "slug": "ausrichtung-neigung",
@@ -788,7 +822,7 @@ def articles(x):
 <h2>Tipp 1: Große Verbraucher tagsüber laufen lassen</h2>
 <p>Waschmaschine, Spülmaschine und Trockner brauchen viel Strom auf einmal und lassen sich meist verschieben. Die Tabelle zeigt, was es bringt, wenn du einen Teil des Abendverbrauchs (18–23 Uhr) auf die Zeit von 11 bis 15 Uhr verlegst:</p>
 <div class="scroll"><table><thead><tr><th>Szenario</th><th class=num>Eigennutzung</th><th class=num>Anteil</th><th class=num>Ersparnis/Jahr</th><th class=num>Mehr als vorher</th></tr></thead><tbody>{ev_rows}</tbody></table></div>
-<p>Das ist eine Modellrechnung: Wie viel Verbrauch du wirklich verschieben kannst, weißt nur du. Wichtig ist das Wetter. Starten die Geräte an einem bewölkten Tag, bringt das Verschieben wenig; Zeitvorwahl und Smart-Home-Steckdosen helfen nur an sonnigen Tagen. Wer zu Hause arbeitet, profitiert ohnehin.</p>
+<p>Das ist eine Modellrechnung: Wie viel Verbrauch du wirklich verschieben kannst, weißt nur du. Wichtig ist das Wetter. Starten die Geräte an einem bewölkten Tag, bringt das Verschieben wenig; Zeitvorwahl und Smart-Home-Steckdosen helfen nur an sonnigen Tagen. Wer zu Hause arbeitet, profitiert ohnehin ({more(url('ratgeber/balkonkraftwerk-homeoffice/'), 'Balkonkraftwerk im Homeoffice')}).</p>
 <h2>Tipp 2: Grundlast nutzen, nicht versuchen zu senken</h2>
 <p>Router, Kühlschrank, Gefrierschrank, Standby-Geräte: Diese Dauerlast läuft rund um die Uhr und nimmt tagsüber automatisch Solarstrom ab. Unnötige Verbraucher abzuschalten spart trotzdem Geld, aber nur den Strom, den du ohnehin zum vollen Preis bezahlen würdest. Beides hilft, es ist kein Widerspruch.</p>
 <h2>Tipp 3: Montage nach deinem Tagesablauf wählen</h2>
@@ -860,7 +894,7 @@ def articles(x):
 <h2>Paar oder kleiner Haushalt</h2>
 <p>Im mittleren Bereich ({fmt(2500)} kWh) ist ein {C.SET_WP}-Wp-Set meist die ausgewogene Wahl: {euro(hh[(2500, C.SET_WP)]['eur'])} Ersparnis, Amortisation nach rund {fmt(amort(hh[(2500, C.SET_WP)]), 1)} Jahren.</p>
 <h2>Familie, Homeoffice, Wärmepumpe</h2>
-<p>Bei {fmt(4500)} kWh läuft tagsüber mehr gleichzeitig, der Eigenverbrauchsanteil steigt auf {fmt(hh_big['used'] / hh_big['pv'] * 100)} %. Hier können zusätzliche Module sinnvoll sein; Voraussetzungen und Grenzen stehen im <a href="{url('ratgeber/2000-watt/')}">2.000-Watt-Ratgeber</a>. Mehr als 800 VA darf der Wechselrichter nicht einspeisen.</p>
+<p>Bei {fmt(4500)} kWh läuft tagsüber mehr gleichzeitig, der Eigenverbrauchsanteil steigt auf {fmt(hh_big['used'] / hh_big['pv'] * 100)} %. Zum Homeoffice im Detail: <a href="{url('ratgeber/balkonkraftwerk-homeoffice/')}">Balkonkraftwerk im Homeoffice</a>. Hier können zusätzliche Module sinnvoll sein; Voraussetzungen und Grenzen stehen im <a href="{url('ratgeber/2000-watt/')}">2.000-Watt-Ratgeber</a>. Mehr als 800 VA darf der Wechselrichter nicht einspeisen.</p>
 <h2>So rechnest du für dich</h2>
 <ol>
 <li>Jahresverbrauch von deiner Stromabrechnung ablesen.</li>
@@ -869,6 +903,37 @@ def articles(x):
 <li>Grundsätzlich prüfen: <a href="{url('ratgeber/lohnt-sich-balkonkraftwerk/')}">Lohnt sich ein Balkonkraftwerk?</a></li>
 </ol>
 <p class="note">Stand Dezember 2026. Modellrechnung mit PVGIS-Daten (Durchschnitt über {len(cy)} Städte), Standardlastprofil H25 (skaliert auf den jeweiligen Jahresverbrauch) und den Annahmen der <a href="{url('methodik/')}">Methodik</a>. Echte Haushalte weichen vom Standardprofil ab; tagsüber abwesende Haushalte erreichen eher niedrigere Eigenverbrauchswerte.</p>""",
+        },
+        {
+            "slug": "balkonkraftwerk-homeoffice",
+            "title": "Balkonkraftwerk im Homeoffice: Wie viel Mehrersparnis bringt Arbeiten zu Hause?",
+            "desc": "Wer tagsüber zu Hause arbeitet, nutzt mehr Solarstrom selbst. Ersparnis, Eigenverbrauch und Amortisation bei 0, 3 und 5 Tagen Homeoffice, berechnet mit Stundensimulation.",
+            "html": f"""
+<p class="lead">Tagsüber zu Hause zu arbeiten passt gut zu einem Balkonkraftwerk: Rechner, Monitor und Licht laufen genau dann, wenn die Sonne scheint. Im Modell (Set mit {C.SET_WP} Wp, Süd, 35°) spart ein Haushalt mit 5 Tagen Homeoffice rund {euro(ho_gain5)} mehr pro Jahr als ohne, bei 3 Tagen etwa {euro(ho_gain3)}.</p>
+<div class="box"><h2>Das Wichtigste in Kürze</h2><ul>
+<li>Der Eigenverbrauchsanteil steigt von {fmt(ho[0][0]['used'] / ho[0][0]['pv'] * 100)} % (ohne Homeoffice) auf {fmt(ho[5][0]['used'] / ho[5][0]['pv'] * 100)} % (5 Tage Homeoffice).</li>
+<li>Die Mehrersparnis ist begrenzt, weil ein Arbeitsplatz nur wenig Strom braucht: Im Modell sind das {fmt(ho_extra5)} kWh zusätzlich pro Jahr.</li>
+<li>Der Vorteil liegt vor allem darin, dass mittags nicht mehr nur Kühlschrank und Standby laufen. Mehr Module lohnen sich dadurch etwas eher, aber nicht automatisch.</li></ul></div>
+<h2>Annahmen der Rechnung</h2>
+<p>Basis ist ein Haushalt mit {fmt(V)} kWh Jahresverbrauch nach dem Standardlastprofil H25. An Homeoffice-Tagen kommen von 9 bis 17 Uhr zusätzlich 150 W Dauerlast dazu (Laptop oder PC, Monitor, Licht, Ladegeräte). Das ist ein bewusst einfaches Modell: Feiertage, Urlaub und Krankheitstage sind nicht abgezogen, und wer heizt oder ein starkes Arbeitsgerät nutzt, liegt höher. Ein Arbeitszimmer mit Heizlüfter oder Klimagerät ist nicht eingerechnet.</p>
+<h2>Ersparnis nach Homeoffice-Tagen</h2>
+<p>Set mit {C.SET_WP} Wp für {euro(C.SET_PREIS_EUR)}, Süd, 35°, {C.STROMPREIS_CT} ct/kWh, Durchschnitt aus {len(cy)} Städten, ohne Verschattung:</p>
+<div class="scroll"><table><thead><tr><th>Szenario</th><th class=num>Gesamtverbrauch</th><th class=num>Selbst genutzt</th><th class=num>Anteil der Erzeugung</th><th class=num>Ersparnis/Jahr</th><th class=num>Amortisation</th></tr></thead><tbody>{ho_rows}</tbody></table></div>
+<p>Die zusätzliche Ersparnis ist kein Riesensprung, aber sie kommt fast ohne eigenes Zutun: Du musst nichts verschieben, der Arbeitsplatz läuft ohnehin am Tag.</p>
+<h2>Lohnen sich mehr Module im Homeoffice?</h2>
+<p>Ersparnis pro Jahr bei verschiedener Modulleistung (800-VA-Wechselrichter, Süd, 35°):</p>
+<div class="scroll"><table><thead><tr><th>Szenario</th><th class=num>600 Wp</th><th class=num>{C.SET_WP} Wp</th><th class=num>1.200 Wp</th><th class=num>1.600 Wp</th></tr></thead><tbody>{ho_wp_rows}</tbody></table></div>
+<p>Auch mit Homeoffice bringt der Sprung über {C.SET_WP} Wp wenig, solange tagsüber nur ein Arbeitsplatz läuft. Mehr Details zur Leistung: {more(url('ratgeber/600-oder-800-watt-balkonkraftwerk/'), '600 oder 800 Watt?')}</p>
+<h2>Geländer oder West: passt das zum Arbeitstag?</h2>
+<p>Bei senkrechter Montage am Geländer (Süd, 90°) sparst du im Modell mit 5 Tagen Homeoffice {euro(ho_o90['eur'])} pro Jahr, bei Westausrichtung (35°) {euro(ho_w35['eur'])}. Eine Westausrichtung verschiebt den Ertrag in den Nachmittag, wenn Homeoffice meist noch läuft und nach Feierabend gekocht wird. Zahlen für alle Ausrichtungen: {more(url('ratgeber/balkonkraftwerk-ohne-suedbalkon/'), 'Balkonkraftwerk ohne Südbalkon')}</p>
+<h2>Praktische Tipps für den Arbeitstag</h2>
+<ul>
+<li><b>Mittags größere Verbraucher starten:</b> Waschmaschine oder Spülmaschine in der Mittagspause laufen lassen, am besten an sonnigen Tagen (<a href="{url('ratgeber/eigenverbrauch-balkonkraftwerk-erhoehen/')}">Eigenverbrauch erhöhen</a>).</li>
+<li><b>Steckdosenleiste mit Schalter</b> für den Arbeitsplatz verhindert Standby-Verbrauch nach Feierabend. Das spart unabhängig vom Balkonkraftwerk.</li>
+<li><b>Nicht überdimensionieren:</b> Ein Speicher oder deutlich mehr Module rechnen sich mit Homeoffice allein meist nicht (<a href="{url('ratgeber/speicher-lohnt-sich/')}">Speicher-Ratgeber</a>).</li>
+</ul>
+<p>Ob sich ein Balkonkraftwerk insgesamt für dich lohnt, siehst du im {more(url('ratgeber/lohnt-sich-balkonkraftwerk/'), 'Lohnt sich ein Balkonkraftwerk?')} Mit eigenen Werten rechnest du im {more(url('rechner/'), 'Ertragsrechner')}, Haushaltsgrößen im Vergleich: <a href="{url('ratgeber/balkonkraftwerk-single-paar-familie/')}">Single, Paar oder Familie</a>.</p>
+<p class="note">Stand Dezember 2026. Modellrechnung mit PVGIS-Daten (Durchschnitt über {len(cy)} Städte), Standardlastprofil H25 plus pauschaler Homeoffice-Last (150 W, 9–17 Uhr) und den Annahmen der <a href="{url('methodik/')}">Methodik</a>. Echte Haushalte und Arbeitsplätze weichen davon ab.</p>""",
         },
     ]
 

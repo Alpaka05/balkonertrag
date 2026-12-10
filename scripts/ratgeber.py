@@ -228,6 +228,50 @@ def articles(x):
     ho_gain3, ho_gain5 = ho[3][0]["eur"] - ho[0][0]["eur"], ho[5][0]["eur"] - ho[0][0]["eur"]
     ho_extra5 = ho[5][1] - V
 
+    # E-Auto und Wärmepumpe: zusätzliche Jahreslast mit eigenem Zeitprofil auf das H25-Profil addiert
+    def extra_run(extra_fn, extra_kwh, key="S35", wp=C.SET_WP, base=V):
+        load0 = model.load
+        w, d0 = [], _dt.date(2021, 1, 1)
+        for i in range(365):
+            dd = d0 + _dt.timedelta(days=i)
+            for h in range(24):
+                w.append(extra_fn(dd, h))
+        sw = sum(w) or 1
+        vals = [base * load0[i] / 1e6 + extra_kwh * w[i] / sw for i in range(len(w))]
+        tot = sum(vals)
+        try:
+            model.load = [v / tot * 1e6 for v in vals]
+            return run(key, wp, 0, tot), tot
+        finally:
+            model.load = load0
+
+    EV_KWH, WP_KWH = 2000, 3000
+    ev_cases = (
+        ("Laden nachts (22–6 Uhr)", lambda d, h: 1 if (h >= 22 or h < 6) else 0),
+        ("Laden abends (18–23 Uhr)", lambda d, h: 1 if 18 <= h < 23 else 0),
+        ("Laden am Wochenende tagsüber (10–16 Uhr)", lambda d, h: 1 if (d.weekday() >= 5 and 10 <= h < 16) else 0),
+        ("Laden werktags mittags im Homeoffice (10–15 Uhr)", lambda d, h: 1 if (d.weekday() < 5 and 10 <= h < 15) else 0),
+    )
+    ev0 = run("S35", C.SET_WP)
+    ev_res = [(lbl, extra_run(fn, EV_KWH)) for lbl, fn in ev_cases]
+    ev_rows2 = "".join(
+        f"<tr><th scope=row>{lbl}</th><td class=num>{fmt(r['used'])} kWh</td><td class=num>{fmt(r['used'] / r['pv'] * 100)} %</td>"
+        f"<td class=num>{euro(r['eur'])}</td><td class=num>{fmt(C.SET_PREIS_EUR / r['eur'], 1)} Jahre</td></tr>"
+        for lbl, (r, tot) in ev_res)
+    ev_night, ev_best = ev_res[0][1][0], ev_res[3][1][0]
+    ev_tot = ev_res[0][1][1]
+    # Wärmepumpe: grob nach Heizgradtagen verteilte Monatsanteile (Annahme), Warmwasser im Sommer eingeschlossen
+    WPW = (17, 14, 12, 7, 3, 1.5, 1.5, 1.5, 3, 8, 14, 18)
+    wpm = lambda d, h: WPW[d.month - 1] / [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][d.month - 1]
+    wp_res = {k: extra_run(wpm, WP_KWH, key=k) for k in ("S35", "S90", "OW35")}
+    wp_base = run("S35", C.SET_WP, 0, V + WP_KWH)
+    wp_tot = wp_res["S35"][1]
+    wp_rows = "".join(
+        f"<tr><th scope=row>{lbl}</th><td class=num>{fmt(r['used'])} kWh</td><td class=num>{fmt(r['used'] / r['pv'] * 100)} %</td>"
+        f"<td class=num>{euro(r['eur'])}</td><td class=num>{fmt(C.SET_PREIS_EUR / r['eur'], 1)} Jahre</td></tr>"
+        for lbl, (r, tot) in (("Süd, 35°", wp_res["S35"]), ("Süd, senkrecht 90°", wp_res["S90"]), ("Ost-West, 35°", wp_res["OW35"])))
+    wp_share_winter = sum(WPW[i] for i in (10, 11, 0, 1)) / sum(WPW) * 100
+
     return [
         {
             "slug": "ausrichtung-neigung",
@@ -822,7 +866,7 @@ def articles(x):
 <h2>Tipp 1: Große Verbraucher tagsüber laufen lassen</h2>
 <p>Waschmaschine, Spülmaschine und Trockner brauchen viel Strom auf einmal und lassen sich meist verschieben. Die Tabelle zeigt, was es bringt, wenn du einen Teil des Abendverbrauchs (18–23 Uhr) auf die Zeit von 11 bis 15 Uhr verlegst:</p>
 <div class="scroll"><table><thead><tr><th>Szenario</th><th class=num>Eigennutzung</th><th class=num>Anteil</th><th class=num>Ersparnis/Jahr</th><th class=num>Mehr als vorher</th></tr></thead><tbody>{ev_rows}</tbody></table></div>
-<p>Das ist eine Modellrechnung: Wie viel Verbrauch du wirklich verschieben kannst, weißt nur du. Wichtig ist das Wetter. Starten die Geräte an einem bewölkten Tag, bringt das Verschieben wenig; Zeitvorwahl und Smart-Home-Steckdosen helfen nur an sonnigen Tagen. Wer zu Hause arbeitet, profitiert ohnehin ({more(url('ratgeber/balkonkraftwerk-homeoffice/'), 'Balkonkraftwerk im Homeoffice')}).</p>
+<p>Das ist eine Modellrechnung: Wie viel Verbrauch du wirklich verschieben kannst, weißt nur du. Wichtig ist das Wetter. Starten die Geräte an einem bewölkten Tag, bringt das Verschieben wenig; Zeitvorwahl und Smart-Home-Steckdosen helfen nur an sonnigen Tagen. Wer zu Hause arbeitet, profitiert ohnehin ({more(url('ratgeber/balkonkraftwerk-homeoffice/'), 'Balkonkraftwerk im Homeoffice')}). Auch ein E-Auto oder eine Wärmepumpe verändert die Rechnung ({more(url('ratgeber/balkonkraftwerk-e-auto-waermepumpe/'), 'Balkonkraftwerk mit E-Auto oder Wärmepumpe')}).</p>
 <h2>Tipp 2: Grundlast nutzen, nicht versuchen zu senken</h2>
 <p>Router, Kühlschrank, Gefrierschrank, Standby-Geräte: Diese Dauerlast läuft rund um die Uhr und nimmt tagsüber automatisch Solarstrom ab. Unnötige Verbraucher abzuschalten spart trotzdem Geld, aber nur den Strom, den du ohnehin zum vollen Preis bezahlen würdest. Beides hilft, es ist kein Widerspruch.</p>
 <h2>Tipp 3: Montage nach deinem Tagesablauf wählen</h2>
@@ -932,8 +976,38 @@ def articles(x):
 <li><b>Steckdosenleiste mit Schalter</b> für den Arbeitsplatz verhindert Standby-Verbrauch nach Feierabend. Das spart unabhängig vom Balkonkraftwerk.</li>
 <li><b>Nicht überdimensionieren:</b> Ein Speicher oder deutlich mehr Module rechnen sich mit Homeoffice allein meist nicht (<a href="{url('ratgeber/speicher-lohnt-sich/')}">Speicher-Ratgeber</a>).</li>
 </ul>
-<p>Ob sich ein Balkonkraftwerk insgesamt für dich lohnt, siehst du im {more(url('ratgeber/lohnt-sich-balkonkraftwerk/'), 'Lohnt sich ein Balkonkraftwerk?')} Mit eigenen Werten rechnest du im {more(url('rechner/'), 'Ertragsrechner')}, Haushaltsgrößen im Vergleich: <a href="{url('ratgeber/balkonkraftwerk-single-paar-familie/')}">Single, Paar oder Familie</a>.</p>
+<p>Ob sich ein Balkonkraftwerk insgesamt für dich lohnt, siehst du im {more(url('ratgeber/lohnt-sich-balkonkraftwerk/'), 'Lohnt sich ein Balkonkraftwerk?')} Mit E-Auto oder Wärmepumpe: {more(url('ratgeber/balkonkraftwerk-e-auto-waermepumpe/'), 'E-Auto und Wärmepumpe')}. Mit eigenen Werten rechnest du im {more(url('rechner/'), 'Ertragsrechner')}, Haushaltsgrößen im Vergleich: <a href="{url('ratgeber/balkonkraftwerk-single-paar-familie/')}">Single, Paar oder Familie</a>.</p>
 <p class="note">Stand Dezember 2026. Modellrechnung mit PVGIS-Daten (Durchschnitt über {len(cy)} Städte), Standardlastprofil H25 plus pauschaler Homeoffice-Last (150 W, 9–17 Uhr) und den Annahmen der <a href="{url('methodik/')}">Methodik</a>. Echte Haushalte und Arbeitsplätze weichen davon ab.</p>""",
+        },
+        {
+            "slug": "balkonkraftwerk-e-auto-waermepumpe",
+            "title": "Balkonkraftwerk mit E-Auto oder Wärmepumpe: Was bringt es wirklich?",
+            "desc": "Ein Balkonkraftwerk kann kein Auto laden und keine Wärmepumpe versorgen, spart aber trotzdem. Ersparnis und Eigenverbrauch je nach Ladezeit und Heizlast, berechnet mit Stundensimulation.",
+            "html": f"""
+<p class="lead">E-Auto oder Wärmepumpe machen einen Haushalt zum Großverbraucher, aber ein Balkonkraftwerk liefert höchstens 800 W. Es deckt also nur einen kleinen Teil davon. Im Modell (Set mit {C.SET_WP} Wp, Süd, 35°) steigt die Ersparnis durch ein E-Auto um bis zu {euro(ev_best['eur'] - ev0['eur'])} pro Jahr, wenn du mittags zu Hause lädst; beim Laden nachts sind es nur {euro(ev_night['eur'] - ev0['eur'])}.</p>
+<div class="box"><h2>Das Wichtigste in Kürze</h2><ul>
+<li>Das Balkonkraftwerk lädt das Auto nicht gezielt: Der Strom fließt ins Hausnetz und senkt zeitgleich den Bezug aus dem Netz. Das Auto ist nur ein zusätzlicher Verbraucher; mehr als 800 W liefert das Balkonkraftwerk nie.</li>
+<li>Entscheidend ist die Ladezeit: Nachts und abends liefert das Balkonkraftwerk nichts; tagsüber geladener Strom lässt den Eigenverbrauchsanteil steigen.</li>
+<li>Bei der Wärmepumpe fällt der Verbrauch im Winter an, wenn Balkonkraftwerke wenig liefern. Die Ersparnis liegt im Modell trotzdem etwas höher als ohne, weil die Pumpe auch im Sommer und tagsüber läuft. Ob der Balkonstrom sie erreicht, hängt von deinem Stromzähler ab.</li></ul></div>
+<h2>Annahmen der Rechnung</h2>
+<p>Basis ist ein Haushalt mit {fmt(V)} kWh nach dem Standardlastprofil H25. Dazu kommen ein E-Auto mit {fmt(EV_KWH)} kWh pro Jahr (etwa 10.000 km bei 20 kWh/100 km) bzw. eine Wärmepumpe mit {fmt(WP_KWH)} kWh pro Jahr. Beide sind vereinfachte Modelle: Das Auto wird gleichmäßig in dem genannten Zeitfenster geladen, die Wärmepumpe läuft gleichmäßig rund um die Uhr, mit Monatsanteilen nach Heizbedarf (im Winter etwa {fmt(wp_share_winter)} % des Jahres in Nov–Feb). Gerechnet wird mit {C.STROMPREIS_CT} ct/kWh, Durchschnitt aus {len(cy)} Städten, ohne Verschattung. Wallbox- oder Wärmepumpentarife sind nicht eingerechnet: Haben sie einen günstigeren Preis, spart Solarstrom entsprechend weniger.</p>
+<h2>E-Auto: Wann du lädst, entscheidet</h2>
+<p>Ohne E-Auto sparst du im Modell {euro(ev0['eur'])} pro Jahr ({fmt(ev0['used'] / ev0['pv'] * 100)} % der Erzeugung genutzt). Mit {fmt(EV_KWH)} kWh Autostrom:</p>
+<div class="scroll"><table><thead><tr><th>Ladezeit</th><th class=num>Selbst genutzt</th><th class=num>Anteil der Erzeugung</th><th class=num>Ersparnis/Jahr</th><th class=num>Amortisation</th></tr></thead><tbody>{ev_rows2}</tbody></table></div>
+<p>Wer abends oder nachts lädt, hat nichts vom Balkonkraftwerk. Wer werktags mittags lädt, nutzt deutlich mehr der Erzeugung selbst. Der Gesamtverbrauch liegt in den Szenarien bei etwa {fmt(ev_tot)} kWh pro Jahr. Auch im besten Fall bleibt die Ersparnis überschaubar: Ein {C.SET_WP}-Wp-Set erzeugt im Jahr nur etwa {fmt(ev0['pv'])} kWh und damit einen Bruchteil des Autostroms. Wer ein E-Auto überwiegend mit eigenem Strom laden will, braucht dafür eine deutlich größere PV-Anlage; das ist kein Balkonkraftwerk mehr.</p>
+<h2>Wärmepumpe: Meist im Winter, wenn wenig Sonne scheint</h2>
+<p>Die Wärmepumpe braucht den meisten Strom im Winter, wenn das Balkonkraftwerk am wenigsten liefert. Weil sie rund um die Uhr läuft, nimmt sie aber auch im Frühling und Herbst Solarstrom ab. Mit {fmt(WP_KWH)} kWh Wärmepumpenstrom (Gesamtverbrauch rund {fmt(wp_tot)} kWh):</p>
+<div class="scroll"><table><thead><tr><th>Montage</th><th class=num>Selbst genutzt</th><th class=num>Anteil der Erzeugung</th><th class=num>Ersparnis/Jahr</th><th class=num>Amortisation</th></tr></thead><tbody>{wp_rows}</tbody></table></div>
+<p>Zum Vergleich: Ohne Wärmepumpe liegt die Ersparnis bei {euro(ev0['eur'])}. Senkrechte Module am Geländer nutzen einen größeren Anteil ihres Stroms, erzeugen im Jahr aber weniger; in Euro liegt Süd 35° vorn. Mehr zum Winter: {more(url('ratgeber/balkonkraftwerk-winter/'), 'Winterertrag')}</p>
+<div class="box"><h2>Achtung: Zähler und Stromkreis prüfen</h2>
+<p>Viele Wärmepumpen hängen an einem eigenen Zähler (Sondertarif) und fest an einem eigenen Stromkreis. Ein Balkonkraftwerk speist in den Stromkreis der Steckdose ein. Strom für Verbraucher hinter einem anderen Zähler liefert es nicht. Frag vor dem Kauf deinen Netzbetreiber oder einen Elektriker, ob das für dich zutrifft. Wie Zähler und Anmeldung zusammenhängen, steht im {more(url('ratgeber/balkonkraftwerk-anmelden/'), 'Anmelde-Ratgeber')}.</p></div>
+<h2>Lohnt sich ein Balkonkraftwerk trotzdem?</h2>
+<ul>
+<li><b>Ja, aber als Zusatz:</b> Das Set rechnet sich wegen des restlichen Haushaltsverbrauchs auch ohne E-Auto oder Wärmepumpe ({more(url('ratgeber/lohnt-sich-balkonkraftwerk/'), 'Lohnt sich ein Balkonkraftwerk?')}).</li>
+<li><b>Tagsüber laden, wenn möglich:</b> Im Homeoffice oder am Wochenende geladener Strom erhöht die Ersparnis; abends und nachts bringt das Balkonkraftwerk beim Laden nichts.</li>
+<li><b>Mehr Module oder Speicher:</b> Die Einspeisung ist auf 800 W begrenzt. Ein Speicher verschiebt Strom in den Abend, der Aufpreis rechnet sich aber selten ({more(url('ratgeber/speicher-lohnt-sich/'), 'Speicher-Ratgeber')}).</li></ul>
+<p>Mehr Strom für dein Zuhause erzeugst du mit einer größeren PV-Anlage; das Balkonkraftwerk ist dafür der Einstieg. Eigenverbrauch steigern: {more(url('ratgeber/eigenverbrauch-balkonkraftwerk-erhoehen/'), 'Eigenverbrauch erhöhen')}. Mit eigenen Werten rechnest du im {more(url('rechner/'), 'Ertragsrechner')}.</p>
+<p class="note">Stand Dezember 2026. Modellrechnung mit PVGIS-Daten (Durchschnitt über {len(cy)} Städte), Standardlastprofil H25 plus pauschaler Zusatzlast ({fmt(EV_KWH)} kWh Auto bzw. {fmt(WP_KWH)} kWh Wärmepumpe mit vereinfachtem Zeitprofil) und den Annahmen der <a href="{url('methodik/')}">Methodik</a>. Echte Verbräuche weichen deutlich ab.</p>""",
         },
     ]
 

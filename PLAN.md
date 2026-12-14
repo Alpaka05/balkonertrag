@@ -31,6 +31,7 @@ Ich kann diese Schritte nicht für dich erledigen: Sie brauchen deine Identität
 
 | Datum | Stand |
 |---|---|
+| 14.12.2026 | Neuer Ratgeber „Balkonkraftwerk für Rentner und Menschen, die tagsüber zu Hause sind“ (gleicher Jahresverbrauch, vier Tagesrhythmen: außer Haus, Standard, zu Hause, Nachtschicht; Ersparnis, Eigenverbrauch, Amortisation, Ausrichtung, Modulleistung; nur Simulation mit offengelegten Annahmen); verlinkt aus Homeoffice und Single/Paar/Familie |
 | 10.12.2026 | Neuer Ratgeber „Balkonkraftwerk mit E-Auto oder Wärmepumpe“ (2.000 kWh Auto nach Ladezeit, 3.000 kWh Wärmepumpe nach Montage; nur Simulation, Hinweis auf Zähler/Stromkreis ohne Rechtsaussagen); verlinkt aus Homeoffice und Single/Paar/Familie |
 | 07.12.2026 | Neuer Ratgeber „Balkonkraftwerk im Homeoffice“ (angepasstes Lastprofil: H25 + 150 W an 0/3/5 Homeoffice-Tagen, Ersparnis, Eigenverbrauch, Amortisation, Modulleistung, Montage; nur Simulation); verlinkt aus „Eigenverbrauch erhöhen“ und „Single, Paar, Familie“ |
 | 03.12.2026 | Neuer Ratgeber „Balkonkraftwerk für Single, Paar oder Familie“ (Ersparnis, Eigenverbrauchsanteil und Amortisation bei 1.000–4.500 kWh, Modulleistung je Verbrauch; nur Simulation); verlinkt aus „Lohnt sich“ und „Eigenverbrauch erhöhen“. Primärquellen (gesetze-im-internet.de) weiter gesperrt |
@@ -53,7 +54,7 @@ Ich kann diese Schritte nicht für dich erledigen: Sie brauchen deine Identität
 
 ## Nächste Ausbaustufen
 
-- Ratgeber nach Nutzungsszenario aus der Simulation: weitere Szenarien (Schichtarbeit/Nachtschicht, Rentner tagsüber zu Hause, Klimaanlage im Sommer); Homeoffice und E-Auto/Wärmepumpe sind erledigt, extra_run() in ratgeber.py nimmt beliebige Zusatzlast
+- Ratgeber nach Nutzungsszenario aus der Simulation: weitere Szenarien (Klimaanlage im Sommer, Ferienwohnung/Wochenendhaus, Gartenhaus); Homeoffice, E-Auto/Wärmepumpe und Tagesrhythmus (Rentner/Nachtschicht) sind erledigt, extra_run() in ratgeber.py nimmt beliebige Zusatzlast
 - Ratgeber „Balkonkraftwerk Stromzähler/Zählerwechsel“ und „Einspeisung/Einspeisevergütung“ nur mit Primärquellen (Bundesnetzagentur, Verbraucherzentrale)
 - Steuer-Ratgeber gegen Primärquellen (§ 12 Abs. 3 UStG, § 3 Nr. 72 EStG, BMF-FAQ) gegenprüfen, sobald gesetze-im-internet.de/bundesfinanzministerium.de erreichbar sind
 - Nord-Ausrichtung (azimuth 180) in PVGIS nachladen, um Nordbalkon im Ratgeber „ohne Südbalkon“ mit Zahlen zu belegen

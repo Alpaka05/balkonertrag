@@ -272,6 +272,48 @@ def articles(x):
         for lbl, (r, tot) in (("Süd, 35°", wp_res["S35"]), ("Süd, senkrecht 90°", wp_res["S90"]), ("Ost-West, 35°", wp_res["OW35"])))
     wp_share_winter = sum(WPW[i] for i in (10, 11, 0, 1)) / sum(WPW) * 100
 
+    # Lebensrhythmus: gleicher Jahresverbrauch, aber unterschiedliche Tageszeit (Annahmen siehe Artikel)
+    RT_KWH = 2800
+
+    def rhythm_run(kind, key="S35", wp=C.SET_WP, annual=RT_KWH):
+        load0 = model.load
+        d0 = _dt.date(2021, 1, 1)
+        vals = []
+        for i in range(365):
+            dd = d0 + _dt.timedelta(days=i)
+            for h in range(24):
+                v = load0[len(vals)]
+                if kind == "away" and dd.weekday() < 5 and 8 <= h < 17:
+                    v *= 0.4  # tagsüber außer Haus: nur Kühlschrank, Standby, Router
+                elif kind == "home" and 9 <= h < 17:
+                    v *= 1.7  # tagsüber zu Hause: Mittagessen, Fernseher, Waschen, Licht
+                elif kind == "night" and (h >= 22 or h < 6):
+                    v *= 1.8  # Nachtschicht: Haushalt wach, schläft tagsüber
+                elif kind == "night" and 9 <= h < 16:
+                    v *= 0.5
+                vals.append(v)
+        tot = sum(vals)
+        try:
+            model.load = [v / tot * 1e6 for v in vals]
+            return run(key, wp, 0, annual)
+        finally:
+            model.load = load0
+
+    rt_cases = (("away", "Tagsüber meist außer Haus (werktags 8–17 Uhr)"), ("std", "Standardprofil H25"),
+                ("home", "Tagsüber zu Hause, z. B. im Ruhestand"), ("night", "Nachtschicht (schläft tagsüber)"))
+    rt = {k: rhythm_run(k) for k, _ in rt_cases}
+    rt_rows = "".join(
+        f"<tr><th scope=row>{lbl}</th><td class=num>{fmt(rt[k]['used'])} kWh</td><td class=num>{fmt(rt[k]['used'] / rt[k]['pv'] * 100)} %</td>"
+        f"<td class=num>{euro(rt[k]['eur'])}</td><td class=num>{fmt(C.SET_PREIS_EUR / rt[k]['eur'], 1)} Jahre</td></tr>"
+        for k, lbl in rt_cases)
+    rt_ax_rows = "".join(
+        f"<tr><th scope=row>{lbl}</th>" + "".join(f"<td class=num>{euro(rhythm_run(k, key=key)['eur'])}</td>" for key in ("S35", "S90", "W35", "O35")) + "</tr>"
+        for k, lbl in rt_cases)
+    rt_wp_rows = "".join(
+        f"<tr><th scope=row>{lbl}</th>" + "".join(f"<td class=num>{euro(rhythm_run(k, wp=wp)['eur'])}</td>" for wp in (600, C.SET_WP, 1200, 1600)) + "</tr>"
+        for k, lbl in rt_cases)
+    rt_diff = rt["home"]["eur"] - rt["away"]["eur"]
+
     return [
         {
             "slug": "ausrichtung-neigung",
@@ -938,7 +980,7 @@ def articles(x):
 <h2>Paar oder kleiner Haushalt</h2>
 <p>Im mittleren Bereich ({fmt(2500)} kWh) ist ein {C.SET_WP}-Wp-Set meist die ausgewogene Wahl: {euro(hh[(2500, C.SET_WP)]['eur'])} Ersparnis, Amortisation nach rund {fmt(amort(hh[(2500, C.SET_WP)]), 1)} Jahren.</p>
 <h2>Familie, Homeoffice, Wärmepumpe</h2>
-<p>Bei {fmt(4500)} kWh läuft tagsüber mehr gleichzeitig, der Eigenverbrauchsanteil steigt auf {fmt(hh_big['used'] / hh_big['pv'] * 100)} %. Zum Homeoffice im Detail: <a href="{url('ratgeber/balkonkraftwerk-homeoffice/')}">Balkonkraftwerk im Homeoffice</a>. Hier können zusätzliche Module sinnvoll sein; Voraussetzungen und Grenzen stehen im <a href="{url('ratgeber/2000-watt/')}">2.000-Watt-Ratgeber</a>. Mehr als 800 VA darf der Wechselrichter nicht einspeisen.</p>
+<p>Bei {fmt(4500)} kWh läuft tagsüber mehr gleichzeitig, der Eigenverbrauchsanteil steigt auf {fmt(hh_big['used'] / hh_big['pv'] * 100)} %. Zum Homeoffice im Detail: <a href="{url('ratgeber/balkonkraftwerk-homeoffice/')}">Balkonkraftwerk im Homeoffice</a>. Hier können zusätzliche Module sinnvoll sein; Voraussetzungen und Grenzen stehen im <a href="{url('ratgeber/2000-watt/')}">2.000-Watt-Ratgeber</a>. Mehr als 800 VA darf der Wechselrichter nicht einspeisen. Tagsüber zu Hause, etwa im Ruhestand: <a href="{url('ratgeber/balkonkraftwerk-rentner-tagsueber-zuhause/')}">Balkonkraftwerk für Rentner</a>.</p>
 <h2>So rechnest du für dich</h2>
 <ol>
 <li>Jahresverbrauch von deiner Stromabrechnung ablesen.</li>
@@ -959,7 +1001,7 @@ def articles(x):
 <li>Die Mehrersparnis ist begrenzt, weil ein Arbeitsplatz nur wenig Strom braucht: Im Modell sind das {fmt(ho_extra5)} kWh zusätzlich pro Jahr.</li>
 <li>Der Vorteil liegt vor allem darin, dass mittags nicht mehr nur Kühlschrank und Standby laufen. Mehr Module lohnen sich dadurch etwas eher, aber nicht automatisch.</li></ul></div>
 <h2>Annahmen der Rechnung</h2>
-<p>Basis ist ein Haushalt mit {fmt(V)} kWh Jahresverbrauch nach dem Standardlastprofil H25. An Homeoffice-Tagen kommen von 9 bis 17 Uhr zusätzlich 150 W Dauerlast dazu (Laptop oder PC, Monitor, Licht, Ladegeräte). Das ist ein bewusst einfaches Modell: Feiertage, Urlaub und Krankheitstage sind nicht abgezogen, und wer heizt oder ein starkes Arbeitsgerät nutzt, liegt höher. Ein Arbeitszimmer mit Heizlüfter oder Klimagerät ist nicht eingerechnet.</p>
+<p>Basis ist ein Haushalt mit {fmt(V)} kWh Jahresverbrauch nach dem Standardlastprofil H25. An Homeoffice-Tagen kommen von 9 bis 17 Uhr zusätzlich 150 W Dauerlast dazu (Laptop oder PC, Monitor, Licht, Ladegeräte). Das ist ein bewusst einfaches Modell: Feiertage, Urlaub und Krankheitstage sind nicht abgezogen, und wer heizt oder ein starkes Arbeitsgerät nutzt, liegt höher. Ein Arbeitszimmer mit Heizlüfter oder Klimagerät ist nicht eingerechnet. Wer ohnehin tagsüber zu Hause ist, etwa im Ruhestand: {more(url('ratgeber/balkonkraftwerk-rentner-tagsueber-zuhause/'), 'Balkonkraftwerk für Rentner und Menschen, die tagsüber zu Hause sind')}</p>
 <h2>Ersparnis nach Homeoffice-Tagen</h2>
 <p>Set mit {C.SET_WP} Wp für {euro(C.SET_PREIS_EUR)}, Süd, 35°, {C.STROMPREIS_CT} ct/kWh, Durchschnitt aus {len(cy)} Städten, ohne Verschattung:</p>
 <div class="scroll"><table><thead><tr><th>Szenario</th><th class=num>Gesamtverbrauch</th><th class=num>Selbst genutzt</th><th class=num>Anteil der Erzeugung</th><th class=num>Ersparnis/Jahr</th><th class=num>Amortisation</th></tr></thead><tbody>{ho_rows}</tbody></table></div>
@@ -1008,6 +1050,38 @@ def articles(x):
 <li><b>Mehr Module oder Speicher:</b> Die Einspeisung ist auf 800 W begrenzt. Ein Speicher verschiebt Strom in den Abend, der Aufpreis rechnet sich aber selten ({more(url('ratgeber/speicher-lohnt-sich/'), 'Speicher-Ratgeber')}).</li></ul>
 <p>Mehr Strom für dein Zuhause erzeugst du mit einer größeren PV-Anlage; das Balkonkraftwerk ist dafür der Einstieg. Eigenverbrauch steigern: {more(url('ratgeber/eigenverbrauch-balkonkraftwerk-erhoehen/'), 'Eigenverbrauch erhöhen')}. Mit eigenen Werten rechnest du im {more(url('rechner/'), 'Ertragsrechner')}.</p>
 <p class="note">Stand Dezember 2026. Modellrechnung mit PVGIS-Daten (Durchschnitt über {len(cy)} Städte), Standardlastprofil H25 plus pauschaler Zusatzlast ({fmt(EV_KWH)} kWh Auto bzw. {fmt(WP_KWH)} kWh Wärmepumpe mit vereinfachtem Zeitprofil) und den Annahmen der <a href="{url('methodik/')}">Methodik</a>. Echte Verbräuche weichen deutlich ab.</p>""",
+        },
+        {
+            "slug": "balkonkraftwerk-rentner-tagsueber-zuhause",
+            "title": "Balkonkraftwerk für Rentner und Menschen, die tagsüber zu Hause sind",
+            "desc": "Wer tagsüber zu Hause ist, nutzt mehr Solarstrom selbst. Ersparnis, Eigenverbrauch und Amortisation je nach Tagesrhythmus (außer Haus, zu Hause, Nachtschicht), berechnet mit Stundensimulation.",
+            "html": f"""
+<p class="lead">Ein Balkonkraftwerk liefert seinen Strom mittags, und wer dann zu Hause ist, nutzt ihn selbst. Bei gleichem Jahresverbrauch von {fmt(RT_KWH)} kWh spart ein Haushalt, der tagsüber zu Hause ist, im Modell {euro(rt['home']['eur'])} pro Jahr, einer mit Nachtschicht {euro(rt['night']['eur'])} und einer, der werktags außer Haus ist, {euro(rt['away']['eur'])}.</p>
+<div class="box"><h2>Das Wichtigste in Kürze</h2><ul>
+<li>Wer tagsüber zu Hause ist, nutzt {fmt(rt['home']['used'] / rt['home']['pv'] * 100)} % des Solarstroms selbst; bei Abwesenheit sind es {fmt(rt['away']['used'] / rt['away']['pv'] * 100)} %. Der Unterschied beträgt rund {euro(rt_diff)} pro Jahr.</li>
+<li>Das Set mit {C.SET_WP} Wp ist für fast alle Rhythmen die richtige Größe; ein Speicher oder mehr Module rechnen sich auch tagsüber zu Hause selten.</li>
+<li>Auch bei Abwesenheit lohnt sich ein Balkonkraftwerk meist noch, nur dauert die Amortisation länger.</li></ul></div>
+<h2>Annahmen der Rechnung</h2>
+<p>Alle vier Haushalte verbrauchen {fmt(RT_KWH)} kWh pro Jahr; nur die Tageszeit ändert sich. Ausgangspunkt ist das Standardlastprofil H25. „Außer Haus“: werktags von 8 bis 17 Uhr nur 40 % des Standardverbrauchs (Kühlschrank, Router, Standby). „Zu Hause“: täglich von 9 bis 17 Uhr 70 % mehr als im Standardprofil (Mittagessen, Fernseher, Waschen, Licht). „Nachtschicht“: nachts von 22 bis 6 Uhr 80 % mehr, tagsüber von 9 bis 16 Uhr nur halb so viel. Anschließend wird jedes Profil auf {fmt(RT_KWH)} kWh umgerechnet. Das sind bewusst einfache Annahmen, echte Haushalte weichen ab. Gerechnet wird mit dem {C.SET_WP}-Wp-Set für {euro(C.SET_PREIS_EUR)}, Süd, 35°, {C.STROMPREIS_CT} ct/kWh, Durchschnitt aus {len(cy)} Städten, ohne Verschattung.</p>
+<h2>Ersparnis nach Tagesrhythmus</h2>
+<div class="scroll"><table><thead><tr><th>Haushalt</th><th class=num>Selbst genutzt</th><th class=num>Anteil der Erzeugung</th><th class=num>Ersparnis/Jahr</th><th class=num>Amortisation</th></tr></thead><tbody>{rt_rows}</tbody></table></div>
+<p>Der Zusammenhang ist einfach: Ein Haushalt mit Grundlast von etwa 100 bis 150 W nutzt mittags nur einen Teil der 600 bis 800 W, die das Set bei Sonne liefert. Der Rest wird ins Netz eingespeist und nicht vergütet. Läuft mittags zusätzlich Herd, Fernseher oder Waschmaschine, geht mehr in den Eigenverbrauch.</p>
+<h2>Welche Ausrichtung passt zum Tagesrhythmus?</h2>
+<p>Ersparnis pro Jahr bei verschiedener Montage ({C.SET_WP} Wp):</p>
+<div class="scroll"><table><thead><tr><th>Haushalt</th><th class=num>Süd 35°</th><th class=num>Süd 90° (Geländer)</th><th class=num>West 35°</th><th class=num>Ost 35°</th></tr></thead><tbody>{rt_ax_rows}</tbody></table></div>
+<p>In jedem Rhythmus liegt West im Modell leicht vor Ost, weil nachmittags und abends mehr Strom gebraucht wird als früh am Morgen. Der Abstand ist klein; Süd bleibt vorn, und auch Ost oder West lohnen sich. Alle Ausrichtungen im Vergleich: {more(url('ratgeber/balkonkraftwerk-ohne-suedbalkon/'), 'Balkonkraftwerk ohne Südbalkon')}</p>
+<h2>Lohnen sich mehr Module, wenn man zu Hause ist?</h2>
+<div class="scroll"><table><thead><tr><th>Haushalt</th><th class=num>600 Wp</th><th class=num>{C.SET_WP} Wp</th><th class=num>1.200 Wp</th><th class=num>1.600 Wp</th></tr></thead><tbody>{rt_wp_rows}</tbody></table></div>
+<p>Der Wechselrichter begrenzt die Einspeisung auf 800 VA, und tagsüber verbraucht ein normaler Haushalt selten mehr als 300 bis 400 W im Schnitt. Deshalb bringt der Sprung auf mehr als {C.SET_WP} Wp auch zu Hause nur wenig zusätzliche Ersparnis. Details: {more(url('ratgeber/600-oder-800-watt-balkonkraftwerk/'), '600 oder 800 Watt?')}</p>
+<h2>Praktische Tipps</h2>
+<ul>
+<li><b>Mittags kochen und waschen:</b> Wer zu Hause ist, kann Waschmaschine, Geschirrspüler und Backofen gezielt in die sonnigen Stunden legen ({more(url('ratgeber/eigenverbrauch-balkonkraftwerk-erhoehen/'), 'Eigenverbrauch erhöhen')}).</li>
+<li><b>Bei der Nachtschicht Geräte tagsüber laufen lassen:</b> Schläft ihr tagsüber, startet die Waschmaschine am besten per Zeitvorwahl oder vor dem Schlafen, solange die Sonne scheint.</li>
+<li><b>Montage ohne Aufwand:</b> Gerade im Alter zählt Sicherheit. Wähle eine feste, einfache Halterung und lass schwere Module von einer zweiten Person montieren ({more(url('ratgeber/balkonkraftwerk-halterung-montage/'), 'Halterung und Montage')}).</li>
+<li><b>Nicht überdimensionieren:</b> Ein Speicher rechnet sich in diesem Profil meist nicht ({more(url('ratgeber/speicher-lohnt-sich/'), 'Speicher-Ratgeber')}).</li>
+</ul>
+<p>Ob sich ein Balkonkraftwerk bei dir insgesamt lohnt, zeigt der Ratgeber {more(url('ratgeber/lohnt-sich-balkonkraftwerk/'), 'Lohnt sich ein Balkonkraftwerk?')} Für Arbeit zu Hause: {more(url('ratgeber/balkonkraftwerk-homeoffice/'), 'Balkonkraftwerk im Homeoffice')}. Haushaltsgrößen im Vergleich: <a href="{url('ratgeber/balkonkraftwerk-single-paar-familie/')}">Single, Paar oder Familie</a>. Mit eigenen Werten rechnest du im {more(url('rechner/'), 'Ertragsrechner')}.</p>
+<p class="note">Stand Dezember 2026. Modellrechnung mit PVGIS-Daten (Durchschnitt über {len(cy)} Städte), Standardlastprofil H25 mit vereinfachten Tageszeit-Anpassungen (siehe Annahmen) und den Annahmen der <a href="{url('methodik/')}">Methodik</a>. Echte Haushalte weichen davon ab.</p>""",
         },
     ]
 

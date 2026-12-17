@@ -314,6 +314,51 @@ def articles(x):
         for k, lbl in rt_cases)
     rt_diff = rt["home"]["eur"] - rt["away"]["eur"]
 
+    # Zweitnutzung: Gartenlaube, Wochenendhaus, Ferienwohnung (Lastprofil aus Grundlast + Nutzungstagen, Annahmen im Artikel)
+    def sec_run(kind, key="S35", wp=C.SET_WP):
+        load0 = model.load
+        d0 = _dt.date(2021, 1, 1)
+        occ_m = (0.3, 0.3, 0.3, 0.6, 0.6, 0.9, 0.9, 0.9, 0.6, 0.6, 0.3, 0.3)
+        spec = {"garden": (0, 350), "weekend": (25, 900), "holiday": (40, 2500), "main": (0, V)}[kind]
+        stb, annual = spec
+        w = []
+        for i in range(365):
+            dd = d0 + _dt.timedelta(days=i)
+            for h in range(24):
+                sh = load0[len(w)]
+                if kind == "garden":
+                    w.append(1.0)
+                elif kind == "weekend":
+                    on = (dd.weekday() == 4 and h >= 17) or dd.weekday() == 5 or (dd.weekday() == 6 and h < 18)
+                    w.append(sh if on else 0.0)
+                elif kind == "holiday":
+                    w.append(sh * occ_m[dd.month - 1])
+                else:
+                    w.append(sh)
+        sw = sum(w)
+        base = stb * 8.76
+        vals = [stb / 1000 + (annual - base) * x / sw for x in w]
+        tot = sum(vals)
+        try:
+            model.load = [v / tot * 1e6 for v in vals]
+            return run(key, wp, 0, tot)
+        finally:
+            model.load = load0
+
+    sec_cases = (("garden", "Gartenlaube (nur Grundlast, 40 W Dauerlast)", 350), ("weekend", "Wochenendhaus (Fr abend bis So abend)", 900),
+                 ("holiday", "Ferienwohnung (Auslastung nach Saison)", 2500), ("main", "Zum Vergleich: Hauptwohnung (H25)", V))
+    sec = {k: sec_run(k) for k, _, _ in sec_cases}
+    sec_rows = "".join(
+        f"<tr><th scope=row>{lbl}</th><td class=num>{fmt(kw)} kWh</td><td class=num>{fmt(sec[k]['used'])} kWh</td><td class=num>{fmt(sec[k]['used'] / sec[k]['pv'] * 100)} %</td>"
+        f"<td class=num>{euro(sec[k]['eur'])}</td><td class=num>{fmt(C.SET_PREIS_EUR / sec[k]['eur'], 1)} Jahre</td></tr>"
+        for k, lbl, kw in sec_cases)
+    sec_wp_rows = "".join(
+        f"<tr><th scope=row>{lbl}</th>" + "".join(f"<td class=num>{euro(sec_run(k, wp=wp)['eur'])}</td>" for wp in (300, 450, 600, C.SET_WP)) + "</tr>"
+        for k, lbl, _ in sec_cases[:3])
+    sec_ax_rows = "".join(
+        f"<tr><th scope=row>{lbl}</th>" + "".join(f"<td class=num>{euro(sec_run(k, key=key)['eur'])}</td>" for key in ("S35", "S90", "W35", "O35")) + "</tr>"
+        for k, lbl, _ in sec_cases[:3])
+
     return [
         {
             "slug": "ausrichtung-neigung",
@@ -1080,8 +1125,41 @@ def articles(x):
 <li><b>Montage ohne Aufwand:</b> Gerade im Alter zählt Sicherheit. Wähle eine feste, einfache Halterung und lass schwere Module von einer zweiten Person montieren ({more(url('ratgeber/balkonkraftwerk-halterung-montage/'), 'Halterung und Montage')}).</li>
 <li><b>Nicht überdimensionieren:</b> Ein Speicher rechnet sich in diesem Profil meist nicht ({more(url('ratgeber/speicher-lohnt-sich/'), 'Speicher-Ratgeber')}).</li>
 </ul>
-<p>Ob sich ein Balkonkraftwerk bei dir insgesamt lohnt, zeigt der Ratgeber {more(url('ratgeber/lohnt-sich-balkonkraftwerk/'), 'Lohnt sich ein Balkonkraftwerk?')} Für Arbeit zu Hause: {more(url('ratgeber/balkonkraftwerk-homeoffice/'), 'Balkonkraftwerk im Homeoffice')}. Haushaltsgrößen im Vergleich: <a href="{url('ratgeber/balkonkraftwerk-single-paar-familie/')}">Single, Paar oder Familie</a>. Mit eigenen Werten rechnest du im {more(url('rechner/'), 'Ertragsrechner')}.</p>
+<p>Ob sich ein Balkonkraftwerk bei dir insgesamt lohnt, zeigt der Ratgeber {more(url('ratgeber/lohnt-sich-balkonkraftwerk/'), 'Lohnt sich ein Balkonkraftwerk?')} Für Arbeit zu Hause: {more(url('ratgeber/balkonkraftwerk-homeoffice/'), 'Balkonkraftwerk im Homeoffice')}. Selten genutzte Häuser: {more(url('ratgeber/balkonkraftwerk-ferienwohnung-wochenendhaus-gartenlaube/'), 'Ferienwohnung, Wochenendhaus und Gartenlaube')}. Haushaltsgrößen im Vergleich: <a href="{url('ratgeber/balkonkraftwerk-single-paar-familie/')}">Single, Paar oder Familie</a>. Mit eigenen Werten rechnest du im {more(url('rechner/'), 'Ertragsrechner')}.</p>
 <p class="note">Stand Dezember 2026. Modellrechnung mit PVGIS-Daten (Durchschnitt über {len(cy)} Städte), Standardlastprofil H25 mit vereinfachten Tageszeit-Anpassungen (siehe Annahmen) und den Annahmen der <a href="{url('methodik/')}">Methodik</a>. Echte Haushalte weichen davon ab.</p>""",
+        },
+        {
+            "slug": "balkonkraftwerk-ferienwohnung-wochenendhaus-gartenlaube",
+            "title": "Balkonkraftwerk für Ferienwohnung, Wochenendhaus und Gartenlaube",
+            "desc": "Lohnt sich ein Balkonkraftwerk, wenn kaum jemand da ist? Ersparnis, Eigenverbrauch und Amortisation für Gartenlaube, Wochenendhaus und Ferienwohnung, berechnet mit Stundensimulation.",
+            "html": f"""
+<p class="lead">Ein Balkonkraftwerk spart nur den Strom, der gleichzeitig verbraucht wird. Wo meist niemand ist, bleibt wenig übrig: Bei einem Wochenendhaus mit {fmt(900)} kWh Jahresverbrauch spart das Set im Modell {euro(sec['weekend']['eur'])} pro Jahr, bei der Gartenlaube {euro(sec['garden']['eur'])}, bei einer gut ausgelasteten Ferienwohnung {euro(sec['holiday']['eur'])}.</p>
+<div class="box"><h2>Das Wichtigste in Kürze</h2><ul>
+<li>Entscheidend ist die Grundlast, die auch ohne Gäste läuft (Kühlschrank, Router, Standby), und wie viele Tage das Haus genutzt wird.</li>
+<li>Wochenendhaus: Das {C.SET_WP}-Wp-Set amortisiert sich im Modell nach {fmt(C.SET_PREIS_EUR / sec['weekend']['eur'], 1)} Jahren, bei der Gartenlaube erst nach {fmt(C.SET_PREIS_EUR / sec['garden']['eur'], 1)} Jahren. Dort lohnt ein kleines, günstiges Set mehr.</li>
+<li>Ferienwohnung: Mit hoher Auslastung im Sommer ({fmt(sec['holiday']['used'] / sec['holiday']['pv'] * 100)} % des Solarstroms genutzt) rechnet sich das Set in rund {fmt(C.SET_PREIS_EUR / sec['holiday']['eur'], 1)} Jahren.</li></ul></div>
+<h2>Annahmen der Rechnung</h2>
+<p>Gerechnet wird mit dem {C.SET_WP}-Wp-Set für {euro(C.SET_PREIS_EUR)}, Süd, 35°, {C.STROMPREIS_CT} ct/kWh, Durchschnitt aus {len(cy)} Städten, ohne Verschattung. <b>Gartenlaube:</b> gleichmäßig 40 W rund um die Uhr (Kühlschrank, Pumpe, Router), zusammen {fmt(350)} kWh. <b>Wochenendhaus:</b> 25 W Grundlast immer, dazu von Freitag 17 Uhr bis Sonntag 18 Uhr Verbrauch im Tagesverlauf des Standardlastprofils H25, zusammen {fmt(900)} kWh. <b>Ferienwohnung:</b> 40 W Grundlast, dazu H25-Verlauf mit Auslastung nach Saison (Juni bis August 90 %, April, Mai, September und Oktober 60 %, sonst 30 %), zusammen {fmt(2500)} kWh. Das sind bewusst einfache Modelle; Heizlüfter, Klimaanlage oder Boiler sind nicht eingerechnet.</p>
+<h2>Ersparnis nach Nutzung</h2>
+<div class="scroll"><table><thead><tr><th>Objekt</th><th class=num>Verbrauch/Jahr</th><th class=num>Selbst genutzt</th><th class=num>Anteil der Erzeugung</th><th class=num>Ersparnis/Jahr</th><th class=num>Amortisation</th></tr></thead><tbody>{sec_rows}</tbody></table></div>
+<p>Der Rest des erzeugten Stroms geht ins Netz und wird im Normalfall nicht vergütet. Das Set liefert im Jahr rund {fmt(sec['main']['pv'])} kWh, aber ein selten genutztes Haus braucht nur einen kleinen Teil davon gleichzeitig. Bei der Gartenlaube nutzt das Modell nur {fmt(sec['garden']['used'])} kWh selbst. Mehr zum Zusammenhang von Erzeugung und Verbrauch: {more(url('ratgeber/wie-viel-strom-balkonkraftwerk/'), 'Wie viel Strom erzeugt ein Balkonkraftwerk?')}</p>
+<h2>Kleineres Set oder volle Größe?</h2>
+<p>Ersparnis pro Jahr nach Modulleistung. Der Wechselrichter begrenzt die Einspeisung ohnehin auf 800 VA, die Grundlast liegt bei unter 100 W:</p>
+<div class="scroll"><table><thead><tr><th>Objekt</th><th class=num>300 Wp</th><th class=num>450 Wp</th><th class=num>600 Wp</th><th class=num>{C.SET_WP} Wp</th></tr></thead><tbody>{sec_wp_rows}</tbody></table></div>
+<p>Bei der Gartenlaube bringen zusätzliche Module kaum mehr Ersparnis, weil schon das kleine Set die Grundlast deckt. Beim Wochenendhaus und der Ferienwohnung steigt die Ersparnis mit der Leistung deutlich, wenn auch langsamer als der Preis. Rechne den Preis des Sets gegen die Ersparnis in dieser Tabelle. Wie Leistung und Ertrag zusammenhängen: {more(url('ratgeber/600-oder-800-watt-balkonkraftwerk/'), '600 oder 800 Watt?')}</p>
+<h2>Ausrichtung</h2>
+<div class="scroll"><table><thead><tr><th>Objekt</th><th class=num>Süd 35°</th><th class=num>Süd 90° (Geländer)</th><th class=num>West 35°</th><th class=num>Ost 35°</th></tr></thead><tbody>{sec_ax_rows}</tbody></table></div>
+<p>Wer vor allem im Sommer da ist, verliert mit steilen Modulen am Geländer etwas mehr, weil die Sonne dann hoch steht. Alle Ausrichtungen im Vergleich: {more(url('ratgeber/balkonkraftwerk-ohne-suedbalkon/'), 'Balkonkraftwerk ohne Südbalkon')}</p>
+<h2>Worauf du achten musst</h2>
+<ul>
+<li><b>Netzanschluss nötig:</b> Ein normaler Balkonkraftwerk-Wechselrichter schaltet sich ohne Netz ab. Eine Gartenlaube ohne Stromanschluss braucht eine Inselanlage mit Akku, das ist ein anderes Produkt.</li>
+<li><b>Anmeldung gilt auch am Zweitwohnsitz:</b> Das Gerät muss am Standort angemeldet werden, an dem es betrieben wird. Das Vorgehen steht im {more(url('ratgeber/balkonkraftwerk-anmelden/'), 'Anmelde-Ratgeber')}.</li>
+<li><b>Ferienwohnung zur Miete oder in einer Eigentümergemeinschaft:</b> Montage am Balkon oder an der Fassade kann die Zustimmung von Vermieter oder Eigentümergemeinschaft erfordern ({more(url('ratgeber/balkonkraftwerk-mieter/'), 'Balkonkraftwerk als Mieter')}).</li>
+<li><b>Sicher montieren, wenn niemand da ist:</b> Wind und Sturm treffen ein unbeaufsichtigtes Haus genauso. Prüfe die Halterung vor der Saison ({more(url('ratgeber/balkonkraftwerk-halterung-montage/'), 'Halterung und Montage')}) und die {more(url('ratgeber/balkonkraftwerk-versicherung/'), 'Versicherung')}.</li>
+<li><b>Gäste nutzen den Strom mit:</b> Bei einer Ferienwohnung liegt die Stromrechnung meist beim Vermieter. Wer Strom pauschal oder per Zähler abrechnet, sollte das vorher klären.</li>
+</ul>
+<p>Eine ehrliche Einordnung: Bei der Gartenlaube dauert die Amortisation lang, beim Wochenendhaus ist sie noch vertretbar. Eine Ferienwohnung mit Sommerauslastung rechnet sich im Modell wie eine Hauptwohnung. Ob es bei deiner Hauptwohnung klappt: {more(url('ratgeber/lohnt-sich-balkonkraftwerk/'), 'Lohnt sich ein Balkonkraftwerk?')} Mit eigenen Werten rechnest du im {more(url('rechner/'), 'Ertragsrechner')}.</p>
+<p class="note">Stand Dezember 2026. Modellrechnung mit PVGIS-Daten (Durchschnitt über {len(cy)} Städte), vereinfachten Lastprofilen (siehe Annahmen) und den Annahmen der <a href="{url('methodik/')}">Methodik</a>. Echte Nutzung weicht davon ab.</p>""",
         },
     ]
 

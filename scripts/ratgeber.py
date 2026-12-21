@@ -359,6 +359,39 @@ def articles(x):
         f"<tr><th scope=row>{lbl}</th>" + "".join(f"<td class=num>{euro(sec_run(k, key=key)['eur'])}</td>" for key in ("S35", "S90", "W35", "O35")) + "</tr>"
         for k, lbl, _ in sec_cases[:3])
 
+    # Sommerlast: Klimaanlage und Pool-Pumpe (zusätzliche Last mit eigenem Zeitprofil auf H25, Annahmen im Artikel)
+    AC_KWH, POOL_KWH = 400, 400
+    ac_cases = (
+        ("Klimagerät nachmittags (13–19 Uhr, Juni–August)", lambda d, h: 1 if (d.month in (6, 7, 8) and 13 <= h < 19) else 0),
+        ("Klimagerät mittags (10–16 Uhr, Juni–August)", lambda d, h: 1 if (d.month in (6, 7, 8) and 10 <= h < 16) else 0),
+        ("Schlafzimmer-Klimagerät nachts (22–6 Uhr, Juni–August)", lambda d, h: 1 if (d.month in (6, 7, 8) and (h >= 22 or h < 6)) else 0),
+    )
+    pool_cases = (
+        ("Pumpe mittags (10–16 Uhr, Mai–September)", lambda d, h: 1 if (5 <= d.month <= 9 and 10 <= h < 16) else 0),
+        ("Pumpe abends (18–24 Uhr, Mai–September)", lambda d, h: 1 if (5 <= d.month <= 9 and h >= 18) else 0),
+        ("Pumpe nachts (0–6 Uhr, Mai–September)", lambda d, h: 1 if (5 <= d.month <= 9 and h < 6) else 0),
+    )
+    sl0 = run("S35", C.SET_WP)
+    ac_res = [(lbl, extra_run(fn, AC_KWH)) for lbl, fn in ac_cases]
+    pool_res = [(lbl, extra_run(fn, POOL_KWH)) for lbl, fn in pool_cases]
+
+    def sl_rows(res):
+        return "".join(
+            f"<tr><th scope=row>{lbl}</th><td class=num>{fmt(r['used'] - sl0['used'])} kWh</td>"
+            f"<td class=num>{fmt((r['used'] - sl0['used']) / (AC_KWH if res is ac_res else POOL_KWH) * 100)} %</td>"
+            f"<td class=num>{euro(r['eur'])}</td><td class=num>{euro(r['eur'] - sl0['eur'])}</td></tr>"
+            for lbl, (r, tot) in res)
+
+    ac_rows, pool_rows = sl_rows(ac_res), sl_rows(pool_res)
+    ac_day, ac_mid, ac_night = ac_res[0][1][0], ac_res[1][1][0], ac_res[2][1][0]
+    pool_noon, pool_night = pool_res[0][1][0], pool_res[2][1][0]
+    ac_wp_rows = "".join(
+        f"<tr><th scope=row>{lbl}</th>" + "".join(f"<td class=num>{euro(extra_run(fn, AC_KWH, wp=wp)[0]['eur'])}</td>" for wp in (600, C.SET_WP, 1200, 1600)) + "</tr>"
+        for lbl, fn in ac_cases)
+    ac_ax_rows = "".join(
+        f"<tr><th scope=row>{lbl}</th>" + "".join(f"<td class=num>{euro(extra_run(fn, AC_KWH, key=key)[0]['eur'])}</td>" for key in ("S35", "S90", "W35", "O35")) + "</tr>"
+        for lbl, fn in ac_cases[:2] + ac_cases[2:])
+
     return [
         {
             "slug": "ausrichtung-neigung",
@@ -1122,7 +1155,7 @@ def articles(x):
 <ul>
 <li><b>Mittags kochen und waschen:</b> Wer zu Hause ist, kann Waschmaschine, Geschirrspüler und Backofen gezielt in die sonnigen Stunden legen ({more(url('ratgeber/eigenverbrauch-balkonkraftwerk-erhoehen/'), 'Eigenverbrauch erhöhen')}).</li>
 <li><b>Bei der Nachtschicht Geräte tagsüber laufen lassen:</b> Schläft ihr tagsüber, startet die Waschmaschine am besten per Zeitvorwahl oder vor dem Schlafen, solange die Sonne scheint.</li>
-<li><b>Montage ohne Aufwand:</b> Gerade im Alter zählt Sicherheit. Wähle eine feste, einfache Halterung und lass schwere Module von einer zweiten Person montieren ({more(url('ratgeber/balkonkraftwerk-halterung-montage/'), 'Halterung und Montage')}).</li>
+<li><b>Montage ohne Aufwand:</b> Gerade im Alter zählt Sicherheit. Wähle eine feste, einfache Halterung und lass schwere Module von einer zweiten Person montieren ({more(url('ratgeber/balkonkraftwerk-halterung/'), 'Halterung und Montage')}).</li>
 <li><b>Nicht überdimensionieren:</b> Ein Speicher rechnet sich in diesem Profil meist nicht ({more(url('ratgeber/speicher-lohnt-sich/'), 'Speicher-Ratgeber')}).</li>
 </ul>
 <p>Ob sich ein Balkonkraftwerk bei dir insgesamt lohnt, zeigt der Ratgeber {more(url('ratgeber/lohnt-sich-balkonkraftwerk/'), 'Lohnt sich ein Balkonkraftwerk?')} Für Arbeit zu Hause: {more(url('ratgeber/balkonkraftwerk-homeoffice/'), 'Balkonkraftwerk im Homeoffice')}. Selten genutzte Häuser: {more(url('ratgeber/balkonkraftwerk-ferienwohnung-wochenendhaus-gartenlaube/'), 'Ferienwohnung, Wochenendhaus und Gartenlaube')}. Haushaltsgrößen im Vergleich: <a href="{url('ratgeber/balkonkraftwerk-single-paar-familie/')}">Single, Paar oder Familie</a>. Mit eigenen Werten rechnest du im {more(url('rechner/'), 'Ertragsrechner')}.</p>
@@ -1139,7 +1172,7 @@ def articles(x):
 <li>Wochenendhaus: Das {C.SET_WP}-Wp-Set amortisiert sich im Modell nach {fmt(C.SET_PREIS_EUR / sec['weekend']['eur'], 1)} Jahren, bei der Gartenlaube erst nach {fmt(C.SET_PREIS_EUR / sec['garden']['eur'], 1)} Jahren. Dort lohnt ein kleines, günstiges Set mehr.</li>
 <li>Ferienwohnung: Mit hoher Auslastung im Sommer ({fmt(sec['holiday']['used'] / sec['holiday']['pv'] * 100)} % des Solarstroms genutzt) rechnet sich das Set in rund {fmt(C.SET_PREIS_EUR / sec['holiday']['eur'], 1)} Jahren.</li></ul></div>
 <h2>Annahmen der Rechnung</h2>
-<p>Gerechnet wird mit dem {C.SET_WP}-Wp-Set für {euro(C.SET_PREIS_EUR)}, Süd, 35°, {C.STROMPREIS_CT} ct/kWh, Durchschnitt aus {len(cy)} Städten, ohne Verschattung. <b>Gartenlaube:</b> gleichmäßig 40 W rund um die Uhr (Kühlschrank, Pumpe, Router), zusammen {fmt(350)} kWh. <b>Wochenendhaus:</b> 25 W Grundlast immer, dazu von Freitag 17 Uhr bis Sonntag 18 Uhr Verbrauch im Tagesverlauf des Standardlastprofils H25, zusammen {fmt(900)} kWh. <b>Ferienwohnung:</b> 40 W Grundlast, dazu H25-Verlauf mit Auslastung nach Saison (Juni bis August 90 %, April, Mai, September und Oktober 60 %, sonst 30 %), zusammen {fmt(2500)} kWh. Das sind bewusst einfache Modelle; Heizlüfter, Klimaanlage oder Boiler sind nicht eingerechnet.</p>
+<p>Gerechnet wird mit dem {C.SET_WP}-Wp-Set für {euro(C.SET_PREIS_EUR)}, Süd, 35°, {C.STROMPREIS_CT} ct/kWh, Durchschnitt aus {len(cy)} Städten, ohne Verschattung. <b>Gartenlaube:</b> gleichmäßig 40 W rund um die Uhr (Kühlschrank, Pumpe, Router), zusammen {fmt(350)} kWh. <b>Wochenendhaus:</b> 25 W Grundlast immer, dazu von Freitag 17 Uhr bis Sonntag 18 Uhr Verbrauch im Tagesverlauf des Standardlastprofils H25, zusammen {fmt(900)} kWh. <b>Ferienwohnung:</b> 40 W Grundlast, dazu H25-Verlauf mit Auslastung nach Saison (Juni bis August 90 %, April, Mai, September und Oktober 60 %, sonst 30 %), zusammen {fmt(2500)} kWh. Das sind bewusst einfache Modelle; Heizlüfter, Klimaanlage oder Boiler sind nicht eingerechnet (zur Klimaanlage: {more(url('ratgeber/balkonkraftwerk-klimaanlage-pool-pumpe/'), 'Klimaanlage und Pool-Pumpe')}).</p>
 <h2>Ersparnis nach Nutzung</h2>
 <div class="scroll"><table><thead><tr><th>Objekt</th><th class=num>Verbrauch/Jahr</th><th class=num>Selbst genutzt</th><th class=num>Anteil der Erzeugung</th><th class=num>Ersparnis/Jahr</th><th class=num>Amortisation</th></tr></thead><tbody>{sec_rows}</tbody></table></div>
 <p>Der Rest des erzeugten Stroms geht ins Netz und wird im Normalfall nicht vergütet. Das Set liefert im Jahr rund {fmt(sec['main']['pv'])} kWh, aber ein selten genutztes Haus braucht nur einen kleinen Teil davon gleichzeitig. Bei der Gartenlaube nutzt das Modell nur {fmt(sec['garden']['used'])} kWh selbst. Mehr zum Zusammenhang von Erzeugung und Verbrauch: {more(url('ratgeber/wie-viel-strom-balkonkraftwerk/'), 'Wie viel Strom erzeugt ein Balkonkraftwerk?')}</p>
@@ -1155,11 +1188,46 @@ def articles(x):
 <li><b>Netzanschluss nötig:</b> Ein normaler Balkonkraftwerk-Wechselrichter schaltet sich ohne Netz ab. Eine Gartenlaube ohne Stromanschluss braucht eine Inselanlage mit Akku, das ist ein anderes Produkt.</li>
 <li><b>Anmeldung gilt auch am Zweitwohnsitz:</b> Das Gerät muss am Standort angemeldet werden, an dem es betrieben wird. Das Vorgehen steht im {more(url('ratgeber/balkonkraftwerk-anmelden/'), 'Anmelde-Ratgeber')}.</li>
 <li><b>Ferienwohnung zur Miete oder in einer Eigentümergemeinschaft:</b> Montage am Balkon oder an der Fassade kann die Zustimmung von Vermieter oder Eigentümergemeinschaft erfordern ({more(url('ratgeber/balkonkraftwerk-mieter/'), 'Balkonkraftwerk als Mieter')}).</li>
-<li><b>Sicher montieren, wenn niemand da ist:</b> Wind und Sturm treffen ein unbeaufsichtigtes Haus genauso. Prüfe die Halterung vor der Saison ({more(url('ratgeber/balkonkraftwerk-halterung-montage/'), 'Halterung und Montage')}) und die {more(url('ratgeber/balkonkraftwerk-versicherung/'), 'Versicherung')}.</li>
+<li><b>Sicher montieren, wenn niemand da ist:</b> Wind und Sturm treffen ein unbeaufsichtigtes Haus genauso. Prüfe die Halterung vor der Saison ({more(url('ratgeber/balkonkraftwerk-halterung/'), 'Halterung und Montage')}) und die {more(url('ratgeber/balkonkraftwerk-versicherung/'), 'Versicherung')}.</li>
 <li><b>Gäste nutzen den Strom mit:</b> Bei einer Ferienwohnung liegt die Stromrechnung meist beim Vermieter. Wer Strom pauschal oder per Zähler abrechnet, sollte das vorher klären.</li>
 </ul>
 <p>Eine ehrliche Einordnung: Bei der Gartenlaube dauert die Amortisation lang, beim Wochenendhaus ist sie noch vertretbar. Eine Ferienwohnung mit Sommerauslastung rechnet sich im Modell wie eine Hauptwohnung. Ob es bei deiner Hauptwohnung klappt: {more(url('ratgeber/lohnt-sich-balkonkraftwerk/'), 'Lohnt sich ein Balkonkraftwerk?')} Mit eigenen Werten rechnest du im {more(url('rechner/'), 'Ertragsrechner')}.</p>
 <p class="note">Stand Dezember 2026. Modellrechnung mit PVGIS-Daten (Durchschnitt über {len(cy)} Städte), vereinfachten Lastprofilen (siehe Annahmen) und den Annahmen der <a href="{url('methodik/')}">Methodik</a>. Echte Nutzung weicht davon ab.</p>""",
+        },
+        {
+            "slug": "balkonkraftwerk-klimaanlage-pool-pumpe",
+            "title": "Balkonkraftwerk für Klimaanlage und Pool-Pumpe: Lohnt sich das im Sommer?",
+            "desc": f"Passt Solarstrom zu Klimagerät und Pool-Pumpe? Simulation mit {AC_KWH} kWh Klimaanlage und {POOL_KWH} kWh Pumpe: Eigenverbrauch, Ersparnis und der Unterschied zwischen Tag und Nacht.",
+            "html": f"""
+<p class="lead">Im Sommer scheint die Sonne am meisten, und genau dann laufen Klimagerät und Pool-Pumpe. Ob der Solarstrom dafür reicht, hängt fast nur von der Uhrzeit ab: Im Modell deckt das {C.SET_WP}-Wp-Set eine Pool-Pumpe, die mittags läuft, zu {fmt((pool_res[0][1][0]['used'] - sl0['used']) / POOL_KWH * 100)} %. Ein Klimagerät mittags schafft {fmt((ac_res[1][1][0]['used'] - sl0['used']) / AC_KWH * 100)} %, eines am späten Nachmittag {fmt((ac_res[0][1][0]['used'] - sl0['used']) / AC_KWH * 100)} %. Nachts oder abends sind es null.</p>
+<div class="box"><h2>Das Wichtigste in Kürze</h2><ul>
+<li>Ohne Zusatzlast spart das Set im Modell {euro(sl0['eur'])} im Jahr. Mit Pumpe mittags sind es {euro(pool_noon['eur'])}, mit Klimagerät mittags {euro(ac_mid['eur'])}, am späten Nachmittag {euro(ac_day['eur'])}.</li>
+<li>Läuft das Gerät nachts oder abends, bringt die Zusatzlast {euro(ac_night['eur'] - sl0['eur'])} mehr im Jahr. Dann hilft nur ein Speicher oder eine andere Laufzeit.</li>
+<li>Das Set deckt schon die Grundlast des Haushalts ab. Es bleibt deshalb nur ein Teil des Solarstroms für das Zusatzgerät übrig, und die Einspeisung ist auf 800 VA gedeckelt.</li></ul></div>
+<h2>Annahmen der Rechnung</h2>
+<p>Gerechnet wird mit dem {C.SET_WP}-Wp-Set für {euro(C.SET_PREIS_EUR)}, Süd, 35°, {C.STROMPREIS_CT} ct/kWh, Durchschnitt aus {len(cy)} Städten, ohne Verschattung. Der Haushalt verbraucht {fmt(V)} kWh im Jahr nach Standardlastprofil H25. Dazu kommen zwei Zusatzlasten, jeweils {fmt(AC_KWH)} kWh im Jahr, gleichmäßig auf die angegebenen Stunden verteilt: <b>Klimagerät</b> von Juni bis August (zum Vergleich: rund 0,7 kW im Mittel über etwa 550 Betriebsstunden) und <b>Pool-Pumpe</b> von Mai bis September (rund 0,45 kW über etwa 900 Betriebsstunden). Das sind bewusst runde Beispielwerte. Wie viel dein Gerät wirklich verbraucht, steht auf dem Typenschild oder zeigt ein Strommessgerät. Wie stark ein Gerät läuft, hängt auch vom Wetter und der Dämmung ab; das bildet das Modell nicht ab.</p>
+<h2>Klimaanlage: Tag oder Nacht</h2>
+<div class="scroll"><table><thead><tr><th>Betrieb</th><th class=num>Zusatzlast aus dem Solarstrom</th><th class=num>Anteil der Zusatzlast</th><th class=num>Ersparnis gesamt/Jahr</th><th class=num>Mehr als ohne Klimagerät</th></tr></thead><tbody>{ac_rows}</tbody></table></div>
+<p>Zum Vergleich: Ohne Zusatzlast spart das Set im selben Modell {euro(sl0['eur'])} im Jahr. Wer die Klimaanlage mittags braucht, etwa im Homeoffice, nutzt davon einen kleinen bis mittleren Teil aus dem Balkonkraftwerk. Ein Schlafzimmergerät läuft dagegen, wenn die Sonne weg ist. Dann hilft nur ein Speicher, der sich bei dieser Last aber selten rechnet ({more(url('ratgeber/speicher-lohnt-sich/'), 'Speicher-Ratgeber')}).</p>
+<h2>Pool-Pumpe: Laufzeit auf den Mittag legen</h2>
+<div class="scroll"><table><thead><tr><th>Betrieb</th><th class=num>Zusatzlast aus dem Solarstrom</th><th class=num>Anteil der Zusatzlast</th><th class=num>Ersparnis gesamt/Jahr</th><th class=num>Mehr als ohne Pumpe</th></tr></thead><tbody>{pool_rows}</tbody></table></div>
+<p>Die Pumpe ist die dankbarste Last: Sie läuft nur im Sommer, braucht wenig Leistung und die Laufzeit lässt sich meist per Zeitschaltuhr frei wählen (Mindestlaufzeit für die Wasserqualität beachten). Legst du sie auf die Mittagsstunden, kommt im Modell rund ein Drittel ihres Stroms aus dem Balkonkraftwerk; abends oder nachts ist es nichts. Das gilt auch für andere Zeitgeräte; weitere Tipps stehen im Ratgeber {more(url('ratgeber/eigenverbrauch-balkonkraftwerk-erhoehen/'), 'Eigenverbrauch erhöhen')}.</p>
+<h2>Mehr Module für die Klimaanlage?</h2>
+<p>Ersparnis pro Jahr nach Modulleistung, Klimagerät mit {fmt(AC_KWH)} kWh:</p>
+<div class="scroll"><table><thead><tr><th>Betrieb</th><th class=num>600 Wp</th><th class=num>{C.SET_WP} Wp</th><th class=num>1.200 Wp</th><th class=num>1.600 Wp</th></tr></thead><tbody>{ac_wp_rows}</tbody></table></div>
+<p>Die Einspeisung bleibt bei 800 VA gedeckelt. Mehr Module bringen im Sommer vor allem dann etwas, wenn zusätzlich zur Grundlast ein großes Gerät läuft; die 800 VA Einspeisung bleiben die Obergrenze. Wie viel das ausmacht, steht im Ratgeber {more(url('ratgeber/600-oder-800-watt-balkonkraftwerk/'), '600 oder 800 Watt?')}</p>
+<h2>Ausrichtung</h2>
+<div class="scroll"><table><thead><tr><th>Betrieb</th><th class=num>Süd 35°</th><th class=num>Süd 90° (Geländer)</th><th class=num>West 35°</th><th class=num>Ost 35°</th></tr></thead><tbody>{ac_ax_rows}</tbody></table></div>
+<p>Im Sommer steht die Sonne hoch, senkrechte Module am Geländer verlieren dann gegenüber schrägen Modulen. Eine Westausrichtung verschiebt den Ertrag in den Nachmittag, wenn das Klimagerät am meisten läuft. Mehr dazu: {more(url('ratgeber/balkonkraftwerk-ohne-suedbalkon/'), 'Balkonkraftwerk ohne Südbalkon')}</p>
+<h2>Worauf du achten musst</h2>
+<ul>
+<li><b>Steckdose und Absicherung:</b> Ein Klimagerät zieht beim Anlaufen deutlich mehr Strom als im Dauerbetrieb. Das Balkonkraftwerk speist zusätzlich in denselben Stromkreis ein. Prüfe, dass die Leitung für beides ausgelegt ist, und lass im Zweifel eine Elektrofachkraft nachsehen ({more(url('ratgeber/balkonkraftwerk-kaufen/'), 'Balkonkraftwerk kaufen')}).</li>
+<li><b>Pool-Pumpe im Außenbereich:</b> Für Steckdosen und Verlängerungskabel am Pool gelten besondere Sicherheitsregeln (Schutzbereiche, FI-Schutzschalter). Das lässt du von einer Elektrofachkraft prüfen.</li>
+<li><b>Sparsames Gerät schlägt mehr Module:</b> Jede Kilowattstunde, die das Gerät weniger braucht, spart den Netzbezugspreis. Ein effizientes Klimagerät und eine drehzahlgeregelte Pumpe sind oft die bessere Investition als zusätzliche Module.</li>
+<li><b>Messen statt schätzen:</b> Ein Strommessgerät zeigt, wie viel Gerät und Pumpe tatsächlich brauchen. Dann kannst du die Werte in den {more(url('rechner/'), 'Ertragsrechner')} übertragen.</li>
+</ul>
+<p>Ob sich ein Balkonkraftwerk bei dir grundsätzlich lohnt: {more(url('ratgeber/lohnt-sich-balkonkraftwerk/'), 'Lohnt sich ein Balkonkraftwerk?')} Ähnliche Rechnung mit anderen Lasten: {more(url('ratgeber/balkonkraftwerk-e-auto-waermepumpe/'), 'E-Auto und Wärmepumpe')}, {more(url('ratgeber/balkonkraftwerk-homeoffice/'), 'Homeoffice')} und {more(url('ratgeber/balkonkraftwerk-ferienwohnung-wochenendhaus-gartenlaube/'), 'Ferienwohnung, Wochenendhaus und Gartenlaube')}.</p>
+<p class="note">Stand Dezember 2026. Modellrechnung mit PVGIS-Daten (Durchschnitt über {len(cy)} Städte), Standardlastprofil H25 plus Zusatzlast (siehe Annahmen) und den Annahmen der <a href="{url('methodik/')}">Methodik</a>. Echte Geräte und Wetter weichen davon ab.</p>""",
         },
     ]
 

@@ -392,6 +392,40 @@ def articles(x):
         f"<tr><th scope=row>{lbl}</th>" + "".join(f"<td class=num>{euro(extra_run(fn, AC_KWH, key=key)[0]['eur'])}</td>" for key in ("S35", "S90", "W35", "O35")) + "</tr>"
         for lbl, fn in ac_cases[:2] + ac_cases[2:])
 
+    # Elektroheizung: Zusatzlast nur in der Heizperiode (Monatsanteile grob nach Heizgradtagen, Annahme), eigenes Zeitprofil
+    HZW = (18, 15, 12, 6, 0, 0, 0, 0, 0, 6, 13, 18)
+    hz_month = lambda d: HZW[d.month - 1] / [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][d.month - 1]
+    HZ_KWH = 1500
+    hz_cases = (
+        ("Abends und morgens (6–8 und 17–23 Uhr)", lambda d, h: hz_month(d) if (6 <= h < 8 or 17 <= h < 23) else 0),
+        ("Tagsüber zu Hause (8–17 Uhr)", lambda d, h: hz_month(d) if 8 <= h < 17 else 0),
+        ("Ganztägig (6–23 Uhr)", lambda d, h: hz_month(d) if 6 <= h < 23 else 0),
+        ("Nachts (22–6 Uhr, Speicherheizung)", lambda d, h: hz_month(d) if (h >= 22 or h < 6) else 0),
+    )
+    hz_res = [(lbl, extra_run(fn, HZ_KWH)) for lbl, fn in hz_cases]
+    hz_rows = "".join(
+        f"<tr><th scope=row>{lbl}</th><td class=num>{fmt(r['used'] - sl0['used'])} kWh</td>"
+        f"<td class=num>{fmt((r['used'] - sl0['used']) / HZ_KWH * 100)} %</td>"
+        f"<td class=num>{euro(r['eur'])}</td><td class=num>{euro(r['eur'] - sl0['eur'])}</td></tr>"
+        for lbl, (r, tot) in hz_res)
+    hz_eve, hz_day, hz_all, hz_night = (x[1][0] for x in hz_res)
+    hz_share = lambda r: (r['used'] - sl0['used']) / HZ_KWH * 100
+    hz_day_fn = hz_cases[1][1]
+    hz_kwh_rows = "".join(
+        f"<tr><th scope=row>{fmt(kw)} kWh</th>" + "".join(
+            f"<td class=num>{euro(extra_run(hz_day_fn, kw, key=key)[0]['eur'] - run(key, C.SET_WP)['eur'])}</td>" for key in ("S35", "S90")) + "</tr>"
+        for kw in (500, 1500, 3000))
+    hz_ax_rows = "".join(
+        f"<tr><th scope=row>{lbl}</th>" + "".join(f"<td class=num>{euro(extra_run(fn, HZ_KWH, key=key)[0]['eur'])}</td>" for key in ("S35", "S90", "W35", "O35")) + "</tr>"
+        for lbl, fn in hz_cases[:3])
+    hz_wp_rows = "".join(
+        f"<tr><th scope=row>{lbl}</th>" + "".join(f"<td class=num>{euro(extra_run(fn, HZ_KWH, wp=wp)[0]['eur'])}</td>" for wp in (600, C.SET_WP, 1200, 1600)) + "</tr>"
+        for lbl, fn in hz_cases[:3])
+    hz_winter_pv = sum(nm["S35"][i] for i in (10, 11, 0, 1)) / sum(nm["S35"]) * 100
+    hz_winter_pv90 = sum(nm["S90"][i] for i in (10, 11, 0, 1)) / sum(nm["S90"]) * 100
+    hz_dec = lambda key: nm[key][11] / 31 * C.SET_WP / 1000
+    hz_dec35, hz_dec90 = hz_dec("S35"), hz_dec("S90")
+
     return [
         {
             "slug": "ausrichtung-neigung",
@@ -1226,7 +1260,43 @@ def articles(x):
 <li><b>Sparsames Gerät schlägt mehr Module:</b> Jede Kilowattstunde, die das Gerät weniger braucht, spart den Netzbezugspreis. Ein effizientes Klimagerät und eine drehzahlgeregelte Pumpe sind oft die bessere Investition als zusätzliche Module.</li>
 <li><b>Messen statt schätzen:</b> Ein Strommessgerät zeigt, wie viel Gerät und Pumpe tatsächlich brauchen. Dann kannst du die Werte in den {more(url('rechner/'), 'Ertragsrechner')} übertragen.</li>
 </ul>
-<p>Ob sich ein Balkonkraftwerk bei dir grundsätzlich lohnt: {more(url('ratgeber/lohnt-sich-balkonkraftwerk/'), 'Lohnt sich ein Balkonkraftwerk?')} Ähnliche Rechnung mit anderen Lasten: {more(url('ratgeber/balkonkraftwerk-e-auto-waermepumpe/'), 'E-Auto und Wärmepumpe')}, {more(url('ratgeber/balkonkraftwerk-homeoffice/'), 'Homeoffice')} und {more(url('ratgeber/balkonkraftwerk-ferienwohnung-wochenendhaus-gartenlaube/'), 'Ferienwohnung, Wochenendhaus und Gartenlaube')}.</p>
+<p>Ob sich ein Balkonkraftwerk bei dir grundsätzlich lohnt: {more(url('ratgeber/lohnt-sich-balkonkraftwerk/'), 'Lohnt sich ein Balkonkraftwerk?')} Ähnliche Rechnung mit anderen Lasten: {more(url('ratgeber/balkonkraftwerk-e-auto-waermepumpe/'), 'E-Auto und Wärmepumpe')}, {more(url('ratgeber/balkonkraftwerk-homeoffice/'), 'Homeoffice')} und {more(url('ratgeber/balkonkraftwerk-ferienwohnung-wochenendhaus-gartenlaube/'), 'Ferienwohnung, Wochenendhaus und Gartenlaube')}. Im Winter: {more(url('ratgeber/balkonkraftwerk-elektroheizung-heizluefter/'), 'Elektroheizung und Heizlüfter')}.</p>
+<p class="note">Stand Dezember 2026. Modellrechnung mit PVGIS-Daten (Durchschnitt über {len(cy)} Städte), Standardlastprofil H25 plus Zusatzlast (siehe Annahmen) und den Annahmen der <a href="{url('methodik/')}">Methodik</a>. Echte Geräte und Wetter weichen davon ab.</p>""",
+        },
+        {
+            "slug": "balkonkraftwerk-elektroheizung-heizluefter",
+            "title": "Balkonkraftwerk und Elektroheizung: Heizlüfter, Infrarotheizung & Co. im Winter",
+            "desc": f"Kann ein Balkonkraftwerk Heizlüfter oder Infrarotheizung betreiben? Simulation mit {fmt(HZ_KWH)} kWh Heizstrom: Anteil aus Solarstrom, Ersparnis, und was Ausrichtung und Modulleistung ändern.",
+            "html": f"""
+<p class="lead">Eine Elektroheizung zieht schnell 1.000 bis 2.000 Watt, ein Balkonkraftwerk liefert im Dezember an einem trüben Tag kaum etwas. Trotzdem hilft es: Im Modell kommt bei einer Heizung, die tagsüber läuft, rund {fmt(hz_share(hz_day))} % des Heizstroms vom Balkon. Abends und nachts sind es {fmt(hz_share(hz_eve))} % und {fmt(hz_share(hz_night))} %. Eine Heizung ersetzt das Set nicht, es senkt nur die Rechnung etwas.</p>
+<div class="box"><h2>Das Wichtigste in Kürze</h2><ul>
+<li>Ohne Zusatzlast spart das {C.SET_WP}-Wp-Set im Modell {euro(sl0['eur'])} im Jahr. Mit {fmt(HZ_KWH)} kWh Heizstrom tagsüber sind es {euro(hz_day['eur'])}, abends {euro(hz_eve['eur'])}, nachts {euro(hz_night['eur'])}.</li>
+<li>Der Winter ist die schwache Zeit: Von Nov bis Feb entfallen nur {fmt(hz_winter_pv)} % des Jahresertrags bei Süd 35°, bei senkrechter Montage {fmt(hz_winter_pv90)} %. Im Dezember sind es im Mittel nur {fmt(hz_dec35, 1)} kWh pro Tag (Süd 35°) bzw. {fmt(hz_dec90, 1)} kWh (Süd 90°).</li>
+<li>Der Solarstrom aus dem Sommer hilft der Heizung nicht, ohne Speicher gibt es keine Verschiebung in den Winter. Mehr Modulleistung bringt im Winter am meisten.</li></ul></div>
+<h2>Annahmen der Rechnung</h2>
+<p>Gerechnet wird mit dem {C.SET_WP}-Wp-Set für {euro(C.SET_PREIS_EUR)}, Süd, 35°, {C.STROMPREIS_CT} ct/kWh, Durchschnitt aus {len(cy)} Städten, ohne Verschattung. Der Haushalt verbraucht {fmt(V)} kWh im Jahr nach Standardlastprofil H25. Dazu kommen {fmt(HZ_KWH)} kWh Heizstrom, gleichmäßig auf die angegebenen Stunden verteilt und nach einer groben Verteilung über die Monate (Januar 18, Februar 15, März 12, April 6, Oktober 6, November 13, Dezember 18 Teile; Mai bis September keine Heizung). Das ist ein bewusst einfaches Modell: Wie viel du wirklich heizt, hängt von Dämmung, Wetter und Raumgröße ab. Ein Heizlüfter mit 2 kW läuft kurz und oft, eine Infrarotheizung länger; im Modell wird beides zu einer gleichmäßigen Last geglättet. Wärmepumpen sind ein eigener Fall: {more(url('ratgeber/balkonkraftwerk-e-auto-waermepumpe/'), 'E-Auto und Wärmepumpe')}.</p>
+<h2>Wann die Heizung läuft, entscheidet</h2>
+<div class="scroll"><table><thead><tr><th>Heizzeit</th><th class=num>Heizstrom aus dem Solarstrom</th><th class=num>Anteil des Heizstroms</th><th class=num>Ersparnis gesamt/Jahr</th><th class=num>Mehr als ohne Heizung</th></tr></thead><tbody>{hz_rows}</tbody></table></div>
+<p>Zum Vergleich: Ohne Heizung spart das Set im selben Modell {euro(sl0['eur'])} im Jahr. Wer tagsüber zu Hause ist, etwa im Homeoffice oder im Ruhestand, bekommt den meisten Solarstrom in die Heizung. Wer nur abends heizt, nutzt fast nur die Reststunden mit Tageslicht. Eine Speicherheizung, die nachts lädt, profitiert kaum. Für mehr Eigenverbrauch hilft sonst nur ein Speicher ({more(url('ratgeber/speicher-lohnt-sich/'), 'Speicher-Ratgeber')}).</p>
+<h2>Wie viel Heizstrom?</h2>
+<p>Mehrerlös gegenüber demselben Set ohne Heizung (pro Jahr), Heizung tagsüber (8–17 Uhr):</p>
+<div class="scroll"><table><thead><tr><th>Heizstrom pro Jahr</th><th class=num>Süd 35°</th><th class=num>Süd 90° (Geländer)</th></tr></thead><tbody>{hz_kwh_rows}</tbody></table></div>
+<p>Je mehr Strom in die Heizung geht, desto mehr Solarstrom wird gebraucht statt eingespeist, aber der Mehrerlös wächst nur bis zu einer Grenze: Im Modell ist er bei 1.500 und 3.000 kWh gleich, weil der Winterertrag dann schon vollständig verbraucht wird. Zum Heizen im Alltag ist ein Balkonkraftwerk deshalb kein Ersatz für eine größere PV-Anlage mit Speicher.</p>
+<h2>Ausrichtung: senkrecht hilft im Winter, im Jahr aber nicht</h2>
+<p>Ersparnis pro Jahr gesamt, mit {fmt(HZ_KWH)} kWh Heizstrom:</p>
+<div class="scroll"><table><thead><tr><th>Heizzeit</th><th class=num>Süd 35°</th><th class=num>Süd 90° (Geländer)</th><th class=num>West 35°</th><th class=num>Ost 35°</th></tr></thead><tbody>{hz_ax_rows}</tbody></table></div>
+<p>Im Winter steht die Sonne tief. Senkrechte Module am Geländer treffen sie fast frontal und liefern im Dezember mehr als schräge Module. Über das ganze Jahr liegt in Euro trotzdem Süd 35° vorn, weil der Sommer überwiegt. Wie sich das über das Jahr verteilt, steht im {more(url('ratgeber/balkonkraftwerk-winter/'), 'Winter-Ratgeber')}.</p>
+<h2>Mehr Module für die Heizung?</h2>
+<div class="scroll"><table><thead><tr><th>Heizzeit</th><th class=num>600 Wp</th><th class=num>{C.SET_WP} Wp</th><th class=num>1.200 Wp</th><th class=num>1.600 Wp</th></tr></thead><tbody>{hz_wp_rows}</tbody></table></div>
+<p>Die Einspeisung bleibt bei 800 VA gedeckelt, das gilt auch hier. Mehr Module bringen im Winter etwas, weil dort wenig Sonne auf viel Fläche trifft; im Sommer wird dafür mehr gekappt. Wie das Verhältnis ausfällt: {more(url('ratgeber/600-oder-800-watt-balkonkraftwerk/'), '600 oder 800 Watt?')}</p>
+<h2>Worauf du achten musst</h2>
+<ul>
+<li><b>Steckdose und Absicherung:</b> Eine Elektroheizung ist ein Dauerlastgerät. Das Balkonkraftwerk speist zusätzlich in denselben Stromkreis ein. Prüfe, dass Leitung und Steckdose für beides ausgelegt sind, und lass im Zweifel eine Elektrofachkraft nachsehen ({more(url('ratgeber/balkonkraftwerk-kaufen/'), 'Balkonkraftwerk kaufen')}).</li>
+<li><b>Dämmung zuerst:</b> Jede Kilowattstunde, die du nicht heizen musst, spart den vollen Strompreis. Eine undichte Tür kostet mehr, als ein zusätzliches Modul im Winter bringt.</li>
+<li><b>Direktstrom ist teuer:</b> Strom zum Heizen kostet im Modell {C.STROMPREIS_CT} ct pro kWh. Wer eine Wärmepumpe oder Zentralheizung nutzen kann, heizt meist günstiger; die Elektroheizung bleibt die Zusatz- oder Übergangslösung.</li>
+<li><b>Messen statt schätzen:</b> Ein Strommessgerät zeigt, wie viel Heizlüfter oder Heizkörper tatsächlich brauchen. Dann rechnest du im {more(url('rechner/'), 'Ertragsrechner')} mit deinen Werten.</li>
+</ul>
+<p>Ob sich ein Balkonkraftwerk bei dir grundsätzlich lohnt: {more(url('ratgeber/lohnt-sich-balkonkraftwerk/'), 'Lohnt sich ein Balkonkraftwerk?')} Ähnliche Rechnungen mit anderen Lasten: {more(url('ratgeber/balkonkraftwerk-klimaanlage-pool-pumpe/'), 'Klimaanlage und Pool-Pumpe')}, {more(url('ratgeber/balkonkraftwerk-homeoffice/'), 'Homeoffice')} und {more(url('ratgeber/balkonkraftwerk-rentner-tagsueber-zuhause/'), 'tagsüber zu Hause')}.</p>
 <p class="note">Stand Dezember 2026. Modellrechnung mit PVGIS-Daten (Durchschnitt über {len(cy)} Städte), Standardlastprofil H25 plus Zusatzlast (siehe Annahmen) und den Annahmen der <a href="{url('methodik/')}">Methodik</a>. Echte Geräte und Wetter weichen davon ab.</p>""",
         },
     ]

@@ -31,6 +31,7 @@ Ich kann diese Schritte nicht für dich erledigen: Sie brauchen deine Identität
 
 | Datum | Stand |
 |---|---|
+| 24.12.2026 | Neuer Ratgeber „Balkonkraftwerk und Elektroheizung: Heizlüfter, Infrarotheizung & Co.“ (1.500 kWh Heizstrom in der Heizperiode, vier Heizzeiten, Menge, Ausrichtung, Modulleistung; nur Simulation mit offengelegten Annahmen, ehrliches Ergebnis: Anteil Solarstrom gering); verlinkt aus Klimaanlage-Ratgeber |
 | 21.12.2026 | Neuer Ratgeber „Balkonkraftwerk für Klimaanlage und Pool-Pumpe“ (je 400 kWh Zusatzlast im Sommer, Laufzeit mittags/nachmittags/nachts, Modulleistung, Ausrichtung; nur Simulation mit offengelegten Annahmen, Sicherheitshinweise ohne Rechtsaussagen); verlinkt aus Ferienwohnungs-Ratgeber |
 | 17.12.2026 | Neuer Ratgeber „Balkonkraftwerk für Ferienwohnung, Wochenendhaus und Gartenlaube“ (Grundlast + Nutzungstage, Ersparnis, Eigenverbrauch, Amortisation, Modulleistung 300–900 Wp, Ausrichtung; nur Simulation mit offengelegten Annahmen, Hinweise Netzanschluss/Anmeldung/Eigentümer); verlinkt aus Rentner-Ratgeber |
 | 14.12.2026 | Neuer Ratgeber „Balkonkraftwerk für Rentner und Menschen, die tagsüber zu Hause sind“ (gleicher Jahresverbrauch, vier Tagesrhythmen: außer Haus, Standard, zu Hause, Nachtschicht; Ersparnis, Eigenverbrauch, Amortisation, Ausrichtung, Modulleistung; nur Simulation mit offengelegten Annahmen); verlinkt aus Homeoffice und Single/Paar/Familie |
@@ -56,7 +57,7 @@ Ich kann diese Schritte nicht für dich erledigen: Sie brauchen deine Identität
 
 ## Nächste Ausbaustufen
 
-- Ratgeber nach Nutzungsszenario aus der Simulation: weitere Szenarien (Mehrfamilienhaus-Balkon mit Gemeinschaftsstrom, Elektroheizung/Heizlüfter im Winter); Homeoffice, E-Auto/Wärmepumpe, Tagesrhythmus, Ferienwohnung/Wochenendhaus/Gartenlaube und Klimaanlage/Pool-Pumpe sind erledigt, extra_run() in ratgeber.py nimmt beliebige Zusatzlast
+- Ratgeber nach Nutzungsszenario aus der Simulation: weitere Szenarien (Mehrfamilienhaus-Balkon mit Gemeinschaftsstrom); Elektroheizung/Heizlüfter, Homeoffice, E-Auto/Wärmepumpe, Tagesrhythmus, Ferienwohnung/Wochenendhaus/Gartenlaube und Klimaanlage/Pool-Pumpe sind erledigt, extra_run() in ratgeber.py nimmt beliebige Zusatzlast
 - Ratgeber „Balkonkraftwerk Stromzähler/Zählerwechsel“ und „Einspeisung/Einspeisevergütung“ nur mit Primärquellen (Bundesnetzagentur, Verbraucherzentrale)
 - Steuer-Ratgeber gegen Primärquellen (§ 12 Abs. 3 UStG, § 3 Nr. 72 EStG, BMF-FAQ) gegenprüfen, sobald gesetze-im-internet.de/bundesfinanzministerium.de erreichbar sind
 - Nord-Ausrichtung (azimuth 180) in PVGIS nachladen, um Nordbalkon im Ratgeber „ohne Südbalkon“ mit Zahlen zu belegen
